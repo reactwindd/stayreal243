@@ -387,6 +387,160 @@ const LEGACY_STATUS_MAP: Record<
   已取消: "CANCELLED",
 };
 
+export async function importLegacyRecordsBatchAction(input: {
+  products: Array<Record<string, unknown>>;
+  customers: Array<Record<string, unknown>>;
+  orders: Array<Record<string, unknown>>;
+}) {
+  const admin = await requireAdmin();
+  const db = getDb();
+
+  let importedProducts = 0;
+  let importedCustomers = 0;
+  let importedOrders = 0;
+
+  for (const p of input.products) {
+    const categoryName = String(p.salesCategory || p.category || "").trim();
+    if (categoryName) {
+      await db
+        .insert(categories)
+        .values({
+          name: categoryName,
+          slug:
+            categoryName
+              .toLowerCase()
+              .replace(/[^a-z0-9\u4e00-\u9fa5]+/g, "-") ||
+            crypto.randomUUID().slice(0, 8),
+        })
+        .onConflictDoNothing();
+    }
+
+    await db
+      .insert(products)
+      .values({
+        id: String(p.id),
+        name: String(p.name),
+        spec: String(p.spec),
+        supplier: String(p.supplier ?? ""),
+        category: String(p.category ?? ""),
+        salesCategory: String(p.salesCategory ?? ""),
+        productNotes: String(p.productNotes ?? ""),
+        specNotes: String(p.specNotes ?? ""),
+        costCents: Number(p.cost ?? 0),
+        costCurrency: String(p.costCurrency || "CNY"),
+        priceCents: Number(p.price ?? 0),
+        active: Boolean(p.active ?? true),
+        ringSizes: Array.isArray(p.ringSizes)
+          ? (p.ringSizes as string[])
+          : null,
+        ringOtherSize: p.ringOtherSize !== false,
+      })
+      .onConflictDoNothing();
+    importedProducts += 1;
+  }
+
+  for (const c of input.customers) {
+    await db
+      .insert(customers)
+      .values({
+        id: String(c.id),
+        name: String(c.name),
+        ig: String(c.ig ?? ""),
+        phone: String(c.phone ?? ""),
+        address: String(c.address ?? ""),
+        notes: String(c.notes ?? ""),
+      })
+      .onConflictDoNothing();
+    importedCustomers += 1;
+  }
+
+  for (const o of input.orders) {
+    const orderId = String(o.id);
+    const attachment = o.attachment as
+      | { id: string; name: string; type: string; size: number }
+      | null
+      | undefined;
+
+    const shippingCents = Number(o.shipping ?? 0);
+    await db
+      .insert(orders)
+      .values({
+        id: orderId,
+        code: String(o.code),
+        orderDate: String(o.date),
+        batch: String(o.batch ?? ""),
+        tracking: String(o.tracking ?? ""),
+        status: LEGACY_STATUS_MAP[String(o.status)] ?? "PENDING",
+        shippingRegion: shippingCents >= 700 ? "EAST_MY" : "WEST_MY",
+        shippingCents,
+        discountCents: Number(o.discount ?? 0),
+        discountRate:
+          typeof o.discountRate === "number" ? o.discountRate : null,
+        customerId: o.customerId ? String(o.customerId) : null,
+        customerName: String(o.customer),
+        ig: String(o.ig ?? ""),
+        phone: String(o.phone ?? ""),
+        address: String(o.address ?? ""),
+        notes: String(o.notes ?? ""),
+        customerNotes: String(o.customerNotes ?? ""),
+        receiptMime: attachment?.type ?? null,
+        receiptSize: attachment?.size ?? null,
+        receiptName: attachment?.name ?? null,
+        deletedAt: o.deletedAt ? String(o.deletedAt) : null,
+        reviewedBy: admin.id,
+        reviewedAt: new Date(),
+      })
+      .onConflictDoNothing();
+
+    const lines = Array.isArray(o.lines)
+      ? (o.lines as Array<Record<string, unknown>>)
+      : [];
+    for (const l of lines) {
+      const custom = l.customization as
+        | { size?: string; color?: string; fee?: number }
+        | null
+        | undefined;
+      await db
+        .insert(orderLines)
+        .values({
+          id: String(l.id),
+          orderId,
+          productId: l.product ? String(l.product) : null,
+          name: String(l.name),
+          spec: String(l.spec),
+          supplier: String(l.supplier ?? ""),
+          salesCategory: String(l.salesCategory ?? ""),
+          qty: Number(l.qty ?? 1),
+          bought: Number(l.bought ?? 0),
+          costCents: Number(l.cost ?? 0),
+          costCurrency: String(l.costCurrency || "CNY"),
+          priceCents: Number(l.price ?? 0),
+          ringSize: String(l.ringSize ?? ""),
+          customSize: String(custom?.size ?? ""),
+          customColor: String(custom?.color ?? ""),
+          customFeeCents: Number(custom?.fee ?? 0),
+        })
+        .onConflictDoNothing();
+    }
+
+    importedOrders += 1;
+  }
+
+  await db.insert(auditLogs).values({
+    action: "IMPORT_LEGACY_BACKUP",
+    reviewedBy: admin.id,
+    note: `Chunk imported ${importedProducts} products, ${importedCustomers} customers, ${importedOrders} orders.`,
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath("/admin/procurement");
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/categories");
+
+  return { importedProducts, importedCustomers, importedOrders };
+}
+
 export async function importLegacyBackupAction(jsonText: string) {
   const admin = await requireAdmin();
   const payload = JSON.parse(jsonText) as {
