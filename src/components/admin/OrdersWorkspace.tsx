@@ -62,8 +62,71 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
         </div>
       </div>
 
-      {/* Miller's Law: 6 chunked, scannable columns */}
-      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+      {/* Mobile-First Order Cards (< md) */}
+      <div className="space-y-3 md:hidden">
+        {filtered.length === 0 ? (
+          <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
+            {t.orders.empty}
+          </div>
+        ) : (
+          filtered.map((order) => {
+            const meta = ORDER_STATUS_META[order.status];
+            return (
+              <article
+                key={order.id}
+                className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-zinc-900">{order.code}</p>
+                    <p className="text-xs text-zinc-500">
+                      {order.orderDate}
+                      {order.batch ? ` · ${order.batch}` : ""}
+                    </p>
+                  </div>
+                  <span
+                    className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${meta.badgeClass}`}
+                  >
+                    {t.status[order.status]}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-sm">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-zinc-900">
+                      {order.customerName}
+                    </p>
+                    <p className="truncate text-xs text-zinc-500">
+                      {order.ig
+                        ? `@${order.ig.replace(/^@/, "")}`
+                        : order.phone || "—"}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold text-zinc-900">
+                      {formatMYR(order.totalCents)}
+                    </p>
+                    <p className="text-[11px] text-zinc-500">
+                      {order.receiptKey ? t.orders.uploaded : t.orders.missing}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrder(order)}
+                  className="w-full rounded-xl bg-zinc-900 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800"
+                >
+                  {t.orders.inspect}
+                </button>
+              </article>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Miller's Law: 6 chunked, scannable columns (>= md) */}
+      <div className="hidden overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm md:block">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500">

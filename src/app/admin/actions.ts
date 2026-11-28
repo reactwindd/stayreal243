@@ -208,6 +208,15 @@ export async function upsertProductAction(input: {
   }
 
   revalidatePath("/admin/products");
+  revalidatePath("/admin/orders");
+}
+
+export async function deleteProductAction(productId: string) {
+  await requireAdmin();
+  const db = getDb();
+  await db.delete(products).where(eq(products.id, productId));
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/orders");
 }
 
 export async function createCategoryAction(input: {
@@ -237,6 +246,45 @@ export async function createCategoryAction(input: {
     })
     .onConflictDoNothing();
 
+  revalidatePath("/admin/categories");
+}
+
+export async function updateCategoryAction(input: {
+  id: string;
+  name: string;
+  description?: string;
+}) {
+  await requireAdmin();
+  const parsed = z
+    .object({
+      id: z.string().min(1),
+      name: z.string().trim().min(1).max(60),
+      description: z.string().trim().max(300).optional(),
+    })
+    .parse(input);
+
+  const slug = parsed.name
+    .toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fa5]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+
+  const db = getDb();
+  await db
+    .update(categories)
+    .set({
+      name: parsed.name,
+      slug: slug || crypto.randomUUID().slice(0, 8),
+      description: parsed.description ?? "",
+    })
+    .where(eq(categories.id, parsed.id));
+
+  revalidatePath("/admin/categories");
+}
+
+export async function deleteCategoryAction(categoryId: string) {
+  await requireAdmin();
+  const db = getDb();
+  await db.delete(categories).where(eq(categories.id, categoryId));
   revalidatePath("/admin/categories");
 }
 

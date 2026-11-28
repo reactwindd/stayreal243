@@ -1,8 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus } from "lucide-react";
-import { createCategoryAction } from "@/app/admin/actions";
+import { useRouter } from "next/navigation";
+import { Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  createCategoryAction,
+  deleteCategoryAction,
+  updateCategoryAction,
+} from "@/app/admin/actions";
 import { useLocale } from "./LocaleProvider";
 
 interface CategoryRow {
@@ -17,10 +22,15 @@ export function CategoriesManager({
 }: {
   categories: CategoryRow[];
 }) {
+  const router = useRouter();
   const { t } = useLocale();
   const [isPending, startTransition] = useTransition();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+
+  const [editing, setEditing] = useState<CategoryRow | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -28,6 +38,31 @@ export function CategoriesManager({
       await createCategoryAction({ name, description });
       setName("");
       setDescription("");
+      router.refresh();
+    });
+  }
+
+  function handleSaveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editing) return;
+    startTransition(async () => {
+      await updateCategoryAction({
+        id: editing.id,
+        name: editName,
+        description: editDescription,
+      });
+      setEditing(null);
+      router.refresh();
+    });
+  }
+
+  function handleDelete(cat: CategoryRow) {
+    if (!window.confirm(`${t.categories.deleteConfirm}\n${cat.name}`)) {
+      return;
+    }
+    startTransition(async () => {
+      await deleteCategoryAction(cat.id);
+      router.refresh();
     });
   }
 
@@ -35,25 +70,25 @@ export function CategoriesManager({
     <div className="space-y-6">
       <form
         onSubmit={handleSubmit}
-        className="grid grid-cols-1 gap-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:grid-cols-3"
+        className="grid grid-cols-1 gap-3.5 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:grid-cols-3 sm:p-5"
       >
         <input
           required
           placeholder="Category Name (e.g. Rings, Bracelets)"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+          className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
         />
         <input
           placeholder="Description (Optional)"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+          className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
         />
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
         >
           <Plus className="h-4 w-4" />
           {isPending ? t.products.saving : t.categories.addBtn}
@@ -64,16 +99,95 @@ export function CategoriesManager({
         {categories.map((cat) => (
           <div
             key={cat.id}
-            className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm"
+            className="flex items-start justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm"
           >
-            <p className="font-semibold text-zinc-900">{cat.name}</p>
-            <p className="text-xs text-zinc-400">/{cat.slug}</p>
-            {cat.description && (
-              <p className="mt-2 text-xs text-zinc-600">{cat.description}</p>
-            )}
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-zinc-900">{cat.name}</p>
+              <p className="truncate text-xs text-zinc-400">/{cat.slug}</p>
+              {cat.description && (
+                <p className="mt-2 text-xs text-zinc-600">{cat.description}</p>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditing(cat);
+                  setEditName(cat.name);
+                  setEditDescription(cat.description);
+                }}
+                aria-label={`Edit ${cat.name}`}
+                className="rounded-xl p-2 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDelete(cat)}
+                aria-label={`Delete ${cat.name}`}
+                className="rounded-xl p-2 text-rose-600 hover:bg-rose-50"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         ))}
       </div>
+
+      {editing && (
+        <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-4">
+          <div
+            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[1px]"
+            onClick={() => setEditing(null)}
+          />
+          <form
+            onSubmit={handleSaveEdit}
+            className="relative z-10 w-full max-w-md space-y-4 rounded-t-2xl border border-zinc-200 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-zinc-900">
+                {t.categories.editTitle}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <input
+              required
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              placeholder="Category Name"
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+            />
+            <input
+              value={editDescription}
+              onChange={(e) => setEditDescription(e.target.value)}
+              placeholder="Description (Optional)"
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className="rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+              >
+                {t.products.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+              >
+                {isPending ? t.products.saving : t.categories.saveChanges}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Gem, Plus } from "lucide-react";
-import { upsertProductAction } from "@/app/admin/actions";
+import { Camera, Gem, Pencil, Plus, Trash2, X } from "lucide-react";
+import { deleteProductAction, upsertProductAction } from "@/app/admin/actions";
 import { COST_CURRENCIES, formatCost, formatMYR } from "@/lib/format";
 import { useLocale } from "./LocaleProvider";
 import { SquareImageCropper } from "./SquareImageCropper";
@@ -28,6 +28,8 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
   const router = useRouter();
   const { t } = useLocale();
   const [isPending, startTransition] = useTransition();
+
+  // Add form state
   const [name, setName] = useState("");
   const [spec, setSpec] = useState("");
   const [supplier, setSupplier] = useState("");
@@ -37,17 +39,47 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
   const [priceMYR, setPriceMYR] = useState("0");
   const [isRing, setIsRing] = useState(false);
   const [ringOtherSize, setRingOtherSize] = useState(true);
-
-  const [cropTarget, setCropTarget] = useState<{
-    file: File;
-    existingProductId?: string;
-  } | null>(null);
   const [newProductFile, setNewProductFile] = useState<File | null>(null);
   const [newProductPreview, setNewProductPreview] = useState<string | null>(
     null
   );
+
+  // Compound Edit modal state
+  const [editing, setEditing] = useState<ProductRow | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editSpec, setEditSpec] = useState("");
+  const [editSupplier, setEditSupplier] = useState("");
+  const [editCategory, setEditCategory] = useState("");
+  const [editCostCurrency, setEditCostCurrency] = useState("CNY");
+  const [editCostAmount, setEditCostAmount] = useState("0");
+  const [editPriceMYR, setEditPriceMYR] = useState("0");
+  const [editIsRing, setEditIsRing] = useState(false);
+  const [editRingOtherSize, setEditRingOtherSize] = useState(true);
+  const [editFile, setEditFile] = useState<File | null>(null);
+  const [editPreview, setEditPreview] = useState<string | null>(null);
+
+  const [cropTarget, setCropTarget] = useState<{
+    file: File;
+    mode: "create" | "edit";
+  } | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [uploadingId, setUploadingId] = useState<string | null>(null);
+
+  function openEditModal(p: ProductRow) {
+    setEditing(p);
+    setEditName(p.name);
+    setEditSpec(p.spec);
+    setEditSupplier(p.supplier);
+    setEditCategory(p.category || p.salesCategory);
+    setEditCostCurrency(p.costCurrency || "CNY");
+    setEditCostAmount((p.costCents / 100).toFixed(2));
+    setEditPriceMYR((p.priceCents / 100).toFixed(2));
+    setEditIsRing(Boolean(p.ringSizes));
+    setEditRingOtherSize(p.ringOtherSize);
+    setEditFile(null);
+    if (editPreview) URL.revokeObjectURL(editPreview);
+    setEditPreview(null);
+    setPhotoError(null);
+  }
 
   async function uploadCroppedPhoto(file: File, existingProductId?: string) {
     const fd = new FormData();
@@ -66,7 +98,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
     return data.key as string;
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setPhotoError(null);
     startTransition(async () => {
@@ -106,19 +138,66 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
     });
   }
 
+  function handleSaveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editing) return;
+    setPhotoError(null);
+    startTransition(async () => {
+      try {
+        let photoKey = editing.photoKey;
+        if (editFile) {
+          photoKey = await uploadCroppedPhoto(editFile, editing.id);
+        }
+        await upsertProductAction({
+          id: editing.id,
+          name: editName,
+          spec: editSpec,
+          supplier: editSupplier,
+          category: editCategory,
+          salesCategory: editCategory,
+          costAmount: editCostAmount,
+          costCurrency: editCostCurrency,
+          priceMYR: editPriceMYR,
+          active: editing.active,
+          isRing: editIsRing,
+          ringOtherSize: editRingOtherSize,
+          photoKey,
+        });
+        setEditing(null);
+        if (editPreview) URL.revokeObjectURL(editPreview);
+        setEditPreview(null);
+        router.refresh();
+      } catch (err) {
+        setPhotoError(
+          err instanceof Error ? err.message : "Failed to update product."
+        );
+      }
+    });
+  }
+
+  function handleDelete(p: ProductRow) {
+    if (!window.confirm(`${t.products.deleteConfirm}\n${p.name} · ${p.spec}`)) {
+      return;
+    }
+    startTransition(async () => {
+      await deleteProductAction(p.id);
+      router.refresh();
+    });
+  }
+
   return (
     <div className="space-y-6">
+      {/* Add Product Form (Mobile-First) */}
       <form
-        onSubmit={handleSubmit}
-        className="grid grid-cols-1 gap-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:grid-cols-3"
+        onSubmit={handleCreate}
+        className="grid grid-cols-1 gap-3.5 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:grid-cols-3 sm:p-5"
       >
         <h2 className="text-sm font-semibold text-zinc-900 sm:col-span-3">
           {t.products.addTitle}
         </h2>
 
-        {/* 1:1 Photo Picker */}
         <div className="flex items-center gap-4 sm:col-span-3">
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50 sm:h-20 sm:w-20">
             {newProductPreview ? (
               <img
                 src={newProductPreview}
@@ -130,7 +209,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
             )}
           </div>
           <div>
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
               <Camera className="h-3.5 w-3.5" />
               {newProductPreview ? t.products.changeCrop : t.products.uploadCrop}
               <input
@@ -140,7 +219,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
-                  if (file) setCropTarget({ file });
+                  if (file) setCropTarget({ file, mode: "create" });
                 }}
               />
             </label>
@@ -161,32 +240,32 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
           placeholder="Product Name (e.g. Moissanite Halo Ring)"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+          className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
         />
         <input
           required
-          placeholder="Variant / Spec (e.g. 925 Silver · Gold Plated)"
+          placeholder="Variant / Spec (e.g. 925 Silver)"
           value={spec}
           onChange={(e) => setSpec(e.target.value)}
-          className="rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+          className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
         />
         <input
           placeholder="Factory / Supplier (China / Korea)"
           value={supplier}
           onChange={(e) => setSupplier(e.target.value)}
-          className="rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+          className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
         />
         <input
           placeholder="Category (e.g. Rings, Necklaces)"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+          className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
         />
         <div className="flex gap-2">
           <select
             value={costCurrency}
             onChange={(e) => setCostCurrency(e.target.value)}
-            className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm font-medium"
+            className="rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm font-medium"
           >
             {COST_CURRENCIES.map((c) => (
               <option key={c} value={c}>
@@ -201,7 +280,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
             placeholder="Factory Cost"
             value={costAmount}
             onChange={(e) => setCostAmount(e.target.value)}
-            className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+            className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
           />
         </div>
         <input
@@ -211,7 +290,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
           placeholder="Sale Price (MYR)"
           value={priceMYR}
           onChange={(e) => setPriceMYR(e.target.value)}
-          className="rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+          className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
         />
 
         <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
@@ -221,7 +300,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
               checked={isRing}
               onChange={(e) => setIsRing(e.target.checked)}
             />
-            Enable Ring Sizes (11–22)
+            Ring Sizes (11–22)
           </label>
           {isRing && (
             <label className="inline-flex items-center gap-2 text-sm text-zinc-700">
@@ -239,15 +318,82 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
           <button
             type="submit"
             disabled={isPending}
-            className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50 sm:w-auto"
           >
             <Plus className="h-4 w-4" />
-            {isPending ? "Saving..." : "Add Product"}
+            {isPending ? t.products.saving : t.products.addBtn}
           </button>
         </div>
       </form>
 
-      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+      {/* Mobile-First Product Cards (< md) */}
+      <div className="space-y-3 md:hidden">
+        {products.length === 0 ? (
+          <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
+            {t.products.empty}
+          </div>
+        ) : (
+          products.map((p) => (
+            <article
+              key={p.id}
+              className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
+                  {p.photoKey ? (
+                    <img
+                      src={`/api/admin/products/photo?key=${encodeURIComponent(p.photoKey)}`}
+                      alt={p.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <Gem className="h-5 w-5 text-zinc-300" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-zinc-900">
+                    {p.name}
+                  </p>
+                  <p className="truncate text-xs text-zinc-500">
+                    {p.spec}
+                    {p.category ? ` · ${p.category}` : ""}
+                  </p>
+                  <div className="mt-1 flex items-center gap-2 text-xs">
+                    <span className="font-semibold text-zinc-900">
+                      {formatMYR(p.priceCents)}
+                    </span>
+                    <span className="text-zinc-400">
+                      ({formatCost(p.costCents, p.costCurrency)})
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => openEditModal(p)}
+                  aria-label={`Edit ${p.name}`}
+                  className="rounded-xl p-2.5 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(p)}
+                  aria-label={`Delete ${p.name}`}
+                  className="rounded-xl p-2.5 text-rose-600 hover:bg-rose-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </article>
+          ))
+        )}
+      </div>
+
+      {/* Desktop Table (>= md) */}
+      <div className="hidden overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm md:block">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500">
@@ -258,54 +404,35 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
                 <th className="px-4 py-3">{t.products.colSupplier}</th>
                 <th className="px-4 py-3">{t.products.colCost}</th>
                 <th className="px-4 py-3">{t.products.colRetail}</th>
+                <th className="px-4 py-3 text-right">
+                  {t.products.colActions}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
               {products.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-4 py-8 text-center text-sm text-zinc-500"
                   >
-                    No products yet. Add one above or import your legacy JSON
-                    backup in Settings.
+                    {t.products.empty}
                   </td>
                 </tr>
               ) : (
                 products.map((p) => (
-                  <tr key={p.id}>
+                  <tr key={p.id} className="hover:bg-zinc-50/60">
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
-                          {p.photoKey ? (
-                            <img
-                              src={`/api/admin/products/photo?key=${encodeURIComponent(p.photoKey)}`}
-                              alt={p.name}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <Gem className="h-4 w-4 text-zinc-300" />
-                          )}
-                        </div>
-                        <label className="cursor-pointer rounded-lg border border-zinc-200 px-2 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-50">
-                          {uploadingId === p.id
-                            ? "..."
-                            : p.photoKey
-                              ? "Edit"
-                              : "Add"}
-                          <input
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            className="hidden"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              e.target.value = "";
-                              if (file) {
-                                setCropTarget({ file, existingProductId: p.id });
-                              }
-                            }}
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
+                        {p.photoKey ? (
+                          <img
+                            src={`/api/admin/products/photo?key=${encodeURIComponent(p.photoKey)}`}
+                            alt={p.name}
+                            className="h-full w-full object-cover"
                           />
-                        </label>
+                        ) : (
+                          <Gem className="h-4 w-4 text-zinc-300" />
+                        )}
                       </div>
                     </td>
                     <td className="px-4 py-3">
@@ -324,6 +451,26 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
                     <td className="px-4 py-3 font-semibold text-zinc-900">
                       {formatMYR(p.priceCents)}
                     </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(p)}
+                          aria-label={`Edit ${p.name}`}
+                          className="rounded-lg p-2 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(p)}
+                          aria-label={`Delete ${p.name}`}
+                          className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))
               )}
@@ -332,30 +479,186 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
         </div>
       </div>
 
+      {/* Compound Edit Product Modal (All Fields + 1:1 Photo Crop) */}
+      {editing && (
+        <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-4">
+          <div
+            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[1px]"
+            onClick={() => setEditing(null)}
+          />
+          <form
+            onSubmit={handleSaveEdit}
+            className="relative z-10 max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-zinc-200 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-base font-semibold text-zinc-900">
+                {t.products.editTitle}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {/* 1:1 Image inside Edit Modal */}
+              <div className="flex items-center gap-4">
+                <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
+                  {editPreview ? (
+                    <img
+                      src={editPreview}
+                      alt="1:1 preview"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : editing.photoKey ? (
+                    <img
+                      src={`/api/admin/products/photo?key=${encodeURIComponent(editing.photoKey)}`}
+                      alt={editing.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <Gem className="h-6 w-6 text-zinc-300" />
+                  )}
+                </div>
+                <div>
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
+                    <Camera className="h-3.5 w-3.5" />
+                    {editing.photoKey || editPreview
+                      ? t.products.changeCrop
+                      : t.products.uploadCrop}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) setCropTarget({ file, mode: "edit" });
+                      }}
+                    />
+                  </label>
+                  <p className="mt-1 text-[11px] text-zinc-500">
+                    {t.products.cropHint}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <input
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  placeholder="Product Name"
+                  className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+                />
+                <input
+                  required
+                  value={editSpec}
+                  onChange={(e) => setEditSpec(e.target.value)}
+                  placeholder="Variant / Spec"
+                  className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+                />
+                <input
+                  value={editSupplier}
+                  onChange={(e) => setEditSupplier(e.target.value)}
+                  placeholder="Factory / Supplier"
+                  className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+                />
+                <input
+                  value={editCategory}
+                  onChange={(e) => setEditCategory(e.target.value)}
+                  placeholder="Category"
+                  className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+                />
+                <div className="flex gap-2">
+                  <select
+                    value={editCostCurrency}
+                    onChange={(e) => setEditCostCurrency(e.target.value)}
+                    className="rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm font-medium"
+                  >
+                    {COST_CURRENCIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c === "CNY" ? "RMB (CNY)" : c}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={editCostAmount}
+                    onChange={(e) => setEditCostAmount(e.target.value)}
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={editPriceMYR}
+                  onChange={(e) => setEditPriceMYR(e.target.value)}
+                  placeholder="Sale Price (MYR)"
+                  className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex items-center gap-2 text-sm text-zinc-700">
+                  <input
+                    type="checkbox"
+                    checked={editIsRing}
+                    onChange={(e) => setEditIsRing(e.target.checked)}
+                  />
+                  Ring Sizes (11–22)
+                </label>
+                {editIsRing && (
+                  <label className="inline-flex items-center gap-2 text-sm text-zinc-700">
+                    <input
+                      type="checkbox"
+                      checked={editRingOtherSize}
+                      onChange={(e) => setEditRingOtherSize(e.target.checked)}
+                    />
+                    Allow Custom Size
+                  </label>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                >
+                  {t.products.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                >
+                  {isPending ? t.products.saving : t.products.saveChanges}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
       {cropTarget && (
         <SquareImageCropper
           file={cropTarget.file}
           onCancel={() => setCropTarget(null)}
-          onCropped={async (croppedFile, previewUrl) => {
-            const targetId = cropTarget.existingProductId;
+          onCropped={(croppedFile, previewUrl) => {
+            const mode = cropTarget.mode;
             setCropTarget(null);
             setPhotoError(null);
-
-            if (targetId) {
-              setUploadingId(targetId);
-              try {
-                await uploadCroppedPhoto(croppedFile, targetId);
-                URL.revokeObjectURL(previewUrl);
-                router.refresh();
-              } catch (err) {
-                setPhotoError(
-                  err instanceof Error
-                    ? err.message
-                    : "Failed to upload cropped photo."
-                );
-              } finally {
-                setUploadingId(null);
-              }
+            if (mode === "edit") {
+              if (editPreview) URL.revokeObjectURL(editPreview);
+              setEditFile(croppedFile);
+              setEditPreview(previewUrl);
             } else {
               if (newProductPreview) URL.revokeObjectURL(newProductPreview);
               setNewProductFile(croppedFile);
