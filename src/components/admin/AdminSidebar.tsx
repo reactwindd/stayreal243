@@ -36,17 +36,11 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
   const navContent = (
     <div className="flex h-full flex-col justify-between p-4">
       <div>
-        <div className="mb-6 flex items-center justify-between px-2">
-          <div>
-            <p className="text-base font-semibold tracking-tight text-zinc-900">
-              stayreal243
-            </p>
-            <p className="text-xs text-zinc-500">{t.brandSubtitle}</p>
-          </div>
+        <div className="mb-4 flex items-center justify-end px-2 lg:hidden">
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 lg:hidden"
+            className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100"
             aria-label="Close navigation"
           >
             <X className="h-5 w-5" />
@@ -97,26 +91,20 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
 
   return (
     <>
-      {/* Mobile top bar (Menu button on the left) */}
-      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3 lg:hidden">
-        <div className="flex items-center gap-2.5">
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.95 }}
-            onClick={() => {
-              hapticTap();
-              setOpen(true);
-            }}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-zinc-200 px-2.5 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
-            aria-label={t.menu}
-          >
-            <Menu className="h-4 w-4" />
-            <span>{t.menu}</span>
-          </motion.button>
-          <span className="text-base font-semibold text-zinc-900">
-            stayreal243
-          </span>
-        </div>
+      {/* Mobile top bar (Hamburger icon only on left, LanguageToggle on right) */}
+      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-2.5 lg:hidden">
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.92 }}
+          onClick={() => {
+            hapticTap();
+            setOpen(true);
+          }}
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 text-zinc-700 hover:bg-zinc-50"
+          aria-label={t.menu}
+        >
+          <Menu className="h-5 w-5" />
+        </motion.button>
         <LanguageToggle />
       </div>
 

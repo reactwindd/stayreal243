@@ -99,17 +99,15 @@ export function CustomersManager({
   return (
     <div className="space-y-5">
       {/* Header + Inline + Add Customer */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
-            {t.customers.title}
-          </h1>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
+          {t.customers.title}
+        </h1>
         <MotionButton
           type="button"
           variant="primary"
           onClick={openCreate}
-          className="shrink-0 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
+          className="shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold"
         >
           <Plus className="h-4 w-4 shrink-0" />
           {t.customers.addBtn}

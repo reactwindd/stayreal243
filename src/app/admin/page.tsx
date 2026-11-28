@@ -44,23 +44,21 @@ export default async function AdminOverviewPage() {
   ];
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
-            {t.title}
-          </h1>
-        </div>
-        <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:shrink-0">
+    <div className="space-y-6 sm:space-y-8">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
+          {t.title}
+        </h1>
+        <div className="flex shrink-0 items-center gap-2">
           <Link
             href="/admin/procurement"
-            className="inline-flex items-center justify-center whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+            className="hidden items-center justify-center whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 sm:inline-flex"
           >
             {t.factoryListBtn}
           </Link>
           <Link
             href="/admin/orders"
-            className="inline-flex items-center justify-center whitespace-nowrap rounded-xl bg-zinc-900 px-3.5 py-2.5 text-sm font-medium text-white hover:bg-zinc-800"
+            className="inline-flex items-center justify-center whitespace-nowrap rounded-xl bg-zinc-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-zinc-800"
           >
             {t.newOrderBtn}
           </Link>
