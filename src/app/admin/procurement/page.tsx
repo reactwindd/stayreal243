@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getFactoryProcurementData } from "@/lib/admin-queries";
 import { formatCost } from "@/lib/format";
 import { MESSAGES } from "@/lib/i18n";
@@ -24,45 +23,33 @@ export default async function AdminProcurementPage({
   const totalToOrder = groups.reduce((sum, g) => sum + g.toOrderQty, 0);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
-            {t.title}
-          </h1>
-        </div>
-
-        <Link
-          href={
-            includePending
-              ? "/admin/procurement"
-              : "/admin/procurement?includePending=1"
-          }
-          className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
-        >
-          {includePending ? t.showingAll : t.includePending}
-        </Link>
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
+          {t.title}
+        </h1>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+      {/* Compact 2-column summary on mobile, 3-col on desktop */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <div className="flex min-h-[88px] flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm sm:p-5">
           <p className="text-xs font-medium text-zinc-500">{t.totalPieces}</p>
-          <p className="mt-2 text-2xl font-bold text-zinc-900">
+          <p className="mt-2 text-xl font-bold text-zinc-900 sm:text-2xl">
             {totalToOrder} {pcs}
           </p>
         </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:col-span-2">
+        <div className="flex min-h-[88px] flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm sm:col-span-2 sm:p-5">
           <p className="text-xs font-medium text-zinc-500">{t.remainingCost}</p>
-          <div className="mt-2 flex flex-wrap gap-4">
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
             {costToOrderByCurrency.length === 0 ? (
-              <p className="text-lg font-semibold text-zinc-400">
+              <p className="text-base font-semibold text-zinc-400 sm:text-lg">
                 {t.allCaughtUp}
               </p>
             ) : (
               costToOrderByCurrency.map((item) => (
                 <p
                   key={item.currency}
-                  className="text-xl font-bold text-zinc-900"
+                  className="text-lg font-bold text-zinc-900 sm:text-xl"
                 >
                   {formatCost(item.cents, item.currency)}
                 </p>
@@ -72,7 +59,7 @@ export default async function AdminProcurementPage({
         </div>
       </div>
 
-      <ProcurementTable groups={groups} />
+      <ProcurementTable groups={groups} includePending={includePending} />
     </div>
   );
 }
