@@ -289,6 +289,7 @@ export async function deleteCategoryAction(categoryId: string) {
 }
 
 export async function createManualOrderAction(input: {
+  customerId?: string;
   customerName: string;
   ig: string;
   phone: string;
@@ -301,10 +302,13 @@ export async function createManualOrderAction(input: {
   qty: number;
   ringSize?: string;
   customSize?: string;
+  customColor?: string;
+  customFeeMYR?: string;
 }) {
   const admin = await requireAdmin();
   const parsed = z
     .object({
+      customerId: z.string().optional(),
       customerName: z.string().trim().min(1).max(160),
       ig: z.string().trim().max(160),
       phone: z.string().trim().max(60),
@@ -317,6 +321,8 @@ export async function createManualOrderAction(input: {
       qty: z.number().int().min(1).max(9999),
       ringSize: z.string().max(30).optional(),
       customSize: z.string().max(100).optional(),
+      customColor: z.string().max(100).optional(),
+      customFeeMYR: z.string().optional(),
     })
     .parse(input);
 
@@ -344,6 +350,7 @@ export async function createManualOrderAction(input: {
     shippingRegion: parsed.shippingRegion,
     shippingCents,
     discountCents: toCents(parsed.discountMYR),
+    customerId: parsed.customerId || null,
     customerName: parsed.customerName,
     ig: parsed.ig,
     phone: parsed.phone,
@@ -366,7 +373,9 @@ export async function createManualOrderAction(input: {
     costCurrency: product.costCurrency,
     priceCents: product.priceCents,
     ringSize: parsed.ringSize ?? "",
-    customSize: parsed.customSize ?? "",
+    customSize: parsed.customSize?.trim() ?? "",
+    customColor: parsed.customColor?.trim() ?? "",
+    customFeeCents: toCents(parsed.customFeeMYR ?? "0"),
   });
 
   await db.insert(auditLogs).values({
@@ -382,6 +391,64 @@ export async function createManualOrderAction(input: {
   revalidatePath("/admin/orders");
   revalidatePath("/admin/procurement");
   return { orderId, code };
+}
+
+export async function upsertCustomerAction(input: {
+  id?: string;
+  name: string;
+  ig: string;
+  phone: string;
+  address: string;
+  notes: string;
+}) {
+  await requireAdmin();
+  const parsed = z
+    .object({
+      id: z.string().optional(),
+      name: z.string().trim().min(1).max(160),
+      ig: z.string().trim().max(160),
+      phone: z.string().trim().max(60),
+      address: z.string().trim().max(1200),
+      notes: z.string().trim().max(1200),
+    })
+    .parse(input);
+
+  const db = getDb();
+  const now = new Date();
+  if (parsed.id) {
+    await db
+      .update(customers)
+      .set({
+        name: parsed.name,
+        ig: parsed.ig,
+        phone: parsed.phone,
+        address: parsed.address,
+        notes: parsed.notes,
+        updatedAt: now,
+      })
+      .where(eq(customers.id, parsed.id));
+  } else {
+    await db.insert(customers).values({
+      name: parsed.name,
+      ig: parsed.ig,
+      phone: parsed.phone,
+      address: parsed.address,
+      notes: parsed.notes,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  revalidatePath("/admin/customers");
+  revalidatePath("/admin/orders");
+}
+
+export async function deleteCustomerAction(customerId: string) {
+  await requireAdmin();
+  const db = getDb();
+  await db.delete(customers).where(eq(customers.id, customerId));
+  revalidatePath("/admin/customers");
+  revalidatePath("/admin/orders");
 }
 
 export async function updateStoreSettingsAction(input: {

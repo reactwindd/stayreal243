@@ -3,6 +3,7 @@ import { getDb } from "@/db";
 import {
   auditLogs,
   categories,
+  customers,
   orderLines,
   orders,
   products,
@@ -200,6 +201,12 @@ export async function getAdminCategories() {
   await requireAdmin();
   const db = getDb();
   return db.select().from(categories).orderBy(categories.name);
+}
+
+export async function getAdminCustomers() {
+  await requireAdmin();
+  const db = getDb();
+  return db.select().from(customers).orderBy(desc(customers.updatedAt));
 }
 
 export async function getAdminSettings() {

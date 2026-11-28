@@ -303,6 +303,10 @@ export function OrderInspectionDrawer({
                           Qty: {line.qty} (Ordered: {line.bought})
                           {line.ringSize ? ` · Size ${line.ringSize}` : ""}
                           {line.customSize ? ` · Custom: ${line.customSize}` : ""}
+                          {line.customColor ? ` · Color: ${line.customColor}` : ""}
+                          {line.customFeeCents > 0
+                            ? ` (+${formatMYR(line.customFeeCents)})`
+                            : ""}
                         </p>
                         <p className="text-xs text-zinc-400">
                           Factory cost:{" "}

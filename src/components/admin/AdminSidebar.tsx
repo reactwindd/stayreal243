@@ -11,6 +11,7 @@ import {
   Menu,
   PackageCheck,
   Settings,
+  Users,
   X,
 } from "lucide-react";
 import { LanguageToggle, useLocale } from "./LocaleProvider";
@@ -26,6 +27,7 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
     { href: "/admin/procurement", label: t.nav.procurement, icon: Factory },
     { href: "/admin/products", label: t.nav.products, icon: Gem },
     { href: "/admin/categories", label: t.nav.categories, icon: FolderTree },
+    { href: "/admin/customers", label: t.nav.customers, icon: Users },
     { href: "/admin/settings", label: t.nav.settings, icon: Settings },
   ];
 
