@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import {
   createCategoryAction,
   deleteCategoryAction,
@@ -25,6 +25,8 @@ export function CategoriesManager({
   const router = useRouter();
   const { t } = useLocale();
   const [isPending, startTransition] = useTransition();
+  const [addOpen, setAddOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
 
@@ -32,12 +34,21 @@ export function CategoriesManager({
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
 
+  const filteredCategories = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return categories;
+    return categories.filter((c) =>
+      [c.name, c.slug, c.description].join(" ").toLowerCase().includes(q)
+    );
+  }, [categories, query]);
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     startTransition(async () => {
       await createCategoryAction({ name, description });
       setName("");
       setDescription("");
+      setAddOpen(false);
       router.refresh();
     });
   }
@@ -67,46 +78,81 @@ export function CategoriesManager({
   }
 
   return (
-    <div className="space-y-6">
-      <form
-        onSubmit={handleSubmit}
-        className="grid grid-cols-1 items-end gap-3.5 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:grid-cols-3 sm:p-5"
-      >
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-zinc-700">
-            {t.categories.nameLabel}
-          </span>
-          <input
-            required
-            placeholder={t.categories.namePlaceholder}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-          />
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-zinc-700">
-            {t.categories.descLabel}
-          </span>
-          <input
-            placeholder={t.categories.descPlaceholder}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-          />
-        </label>
+    <div className="space-y-5">
+      {/* Page Title + Inline + Add Button */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
+            {t.categories.title}
+          </h1>
+          <p className="mt-1 text-sm text-zinc-500">{t.categories.subtitle}</p>
+        </div>
         <button
-          type="submit"
-          disabled={isPending}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+          type="button"
+          onClick={() => setAddOpen((v) => !v)}
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800"
         >
           <Plus className="h-4 w-4" />
-          {isPending ? t.products.saving : t.categories.addBtn}
+          {addOpen ? t.orders.closeForm : t.categories.addBtn}
         </button>
-      </form>
+      </div>
+
+      {/* Collapsible Dedicated Add Category Form */}
+      {addOpen && (
+        <form
+          onSubmit={handleSubmit}
+          className="grid grid-cols-1 items-end gap-3.5 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:grid-cols-3 sm:p-5"
+        >
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-zinc-700">
+              {t.categories.nameLabel}
+            </span>
+            <input
+              required
+              placeholder={t.categories.namePlaceholder}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-zinc-700">
+              {t.categories.descLabel}
+            </span>
+            <input
+              placeholder={t.categories.descPlaceholder}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={isPending}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4" />
+            {isPending ? t.products.saving : t.categories.addBtn}
+          </button>
+        </form>
+      )}
+
+      {/* Top Search Bar */}
+      <div className="rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm sm:p-4">
+        <div className="relative max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.categories.searchPlaceholder}
+            className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-9 pr-4 text-sm outline-none focus:border-zinc-900"
+          />
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {categories.map((cat) => (
+        {filteredCategories.map((cat) => (
           <div
             key={cat.id}
             className="flex items-start justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm"

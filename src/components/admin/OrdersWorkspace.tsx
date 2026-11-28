@@ -13,6 +13,8 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
   const { t } = useLocale();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [regionFilter, setRegionFilter] = useState<string>("ALL");
+  const [receiptFilter, setReceiptFilter] = useState<string>("ALL");
   const [selectedOrder, setSelectedOrder] =
     useState<AdminOrderRecord | null>(null);
 
@@ -20,26 +22,54 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
     const q = query.trim().toLowerCase();
     return orders.filter((order) => {
       if (statusFilter !== "ALL" && order.status !== statusFilter) return false;
+      if (regionFilter !== "ALL" && order.shippingRegion !== regionFilter)
+        return false;
+      if (receiptFilter === "UPLOADED" && !order.receiptKey) return false;
+      if (receiptFilter === "MISSING" && order.receiptKey) return false;
       if (!q) return true;
       return [order.code, order.customerName, order.ig, order.phone, order.batch]
         .join(" ")
         .toLowerCase()
         .includes(q);
     });
-  }, [orders, query, statusFilter]);
+  }, [orders, query, statusFilter, regionFilter, receiptFilter]);
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.orders.searchPlaceholder}
-            className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-9 pr-4 text-sm outline-none focus:border-zinc-900"
-          />
+      <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm sm:p-4">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <div className="relative sm:col-span-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t.orders.searchPlaceholder}
+              className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-9 pr-4 text-sm outline-none focus:border-zinc-900"
+            />
+          </div>
+
+          <select
+            value={regionFilter}
+            onChange={(e) => setRegionFilter(e.target.value)}
+            aria-label={t.orders.allRegions}
+            className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm text-zinc-700"
+          >
+            <option value="ALL">{t.orders.allRegions}</option>
+            <option value="WEST_MY">{t.orders.westMyShort}</option>
+            <option value="EAST_MY">{t.orders.eastMyShort}</option>
+          </select>
+
+          <select
+            value={receiptFilter}
+            onChange={(e) => setReceiptFilter(e.target.value)}
+            aria-label={t.orders.allReceipts}
+            className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm text-zinc-700"
+          >
+            <option value="ALL">{t.orders.allReceipts}</option>
+            <option value="UPLOADED">{t.orders.uploaded}</option>
+            <option value="MISSING">{t.orders.missing}</option>
+          </select>
         </div>
 
         <div className="flex flex-wrap gap-2">

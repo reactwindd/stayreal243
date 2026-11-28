@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Gem, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Camera, Gem, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { deleteProductAction, upsertProductAction } from "@/app/admin/actions";
 import { COST_CURRENCIES, formatCost, formatMYR } from "@/lib/format";
 import { useLocale } from "./LocaleProvider";
@@ -28,6 +28,33 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
   const router = useRouter();
   const { t } = useLocale();
   const [isPending, startTransition] = useTransition();
+  const [addOpen, setAddOpen] = useState(false);
+
+  // Search & workflow filter state
+  const [query, setQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [currencyFilter, setCurrencyFilter] = useState("ALL");
+
+  const distinctCategories = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of products) {
+      const cat = (p.category || p.salesCategory || "").trim();
+      if (cat) set.add(cat);
+    }
+    return Array.from(set).sort();
+  }, [products]);
+
+  const filteredProducts = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return products.filter((p) => {
+      const cat = (p.category || p.salesCategory || "").trim();
+      if (categoryFilter !== "ALL" && cat !== categoryFilter) return false;
+      if (currencyFilter !== "ALL" && p.costCurrency !== currencyFilter)
+        return false;
+      if (!q) return true;
+      return [p.name, p.spec, p.supplier, cat].join(" ").toLowerCase().includes(q);
+    });
+  }, [products, query, categoryFilter, currencyFilter]);
 
   // Add form state
   const [name, setName] = useState("");
@@ -129,6 +156,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
         setNewProductFile(null);
         if (newProductPreview) URL.revokeObjectURL(newProductPreview);
         setNewProductPreview(null);
+        setAddOpen(false);
         router.refresh();
       } catch (err) {
         setPhotoError(
@@ -186,12 +214,31 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Add Product Form (Mobile-First) */}
-      <form
-        onSubmit={handleCreate}
-        className="grid grid-cols-1 gap-3.5 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:grid-cols-3 sm:p-5"
-      >
+    <div className="space-y-5">
+      {/* Page Title + Inline + Add Button */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
+            {t.products.title}
+          </h1>
+          <p className="mt-1 text-sm text-zinc-500">{t.products.subtitle}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setAddOpen((v) => !v)}
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800"
+        >
+          <Plus className="h-4 w-4" />
+          {addOpen ? t.orders.closeForm : t.products.addBtn}
+        </button>
+      </div>
+
+      {/* Collapsible Dedicated Add Product Form */}
+      {addOpen && (
+        <form
+          onSubmit={handleCreate}
+          className="grid grid-cols-1 gap-3.5 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:grid-cols-3 sm:p-5"
+        >
         <h2 className="text-sm font-semibold text-zinc-900 sm:col-span-3">
           {t.products.addTitle}
         </h2>
@@ -355,15 +402,58 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
           </button>
         </div>
       </form>
+      )}
+
+      {/* Top Search & Workflow Filters */}
+      <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm sm:grid-cols-3 sm:p-4">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.products.searchPlaceholder}
+            className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-9 pr-4 text-sm outline-none focus:border-zinc-900"
+          />
+        </div>
+
+        <select
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value)}
+          aria-label={t.products.allCategories}
+          className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm text-zinc-700"
+        >
+          <option value="ALL">{t.products.allCategories}</option>
+          {distinctCategories.map((cat) => (
+            <option key={cat} value={cat}>
+              {cat}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={currencyFilter}
+          onChange={(e) => setCurrencyFilter(e.target.value)}
+          aria-label={t.products.allCurrencies}
+          className="rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm text-zinc-700"
+        >
+          <option value="ALL">{t.products.allCurrencies}</option>
+          {COST_CURRENCIES.map((c) => (
+            <option key={c} value={c}>
+              {c === "CNY" ? "RMB (CNY)" : c}
+            </option>
+          ))}
+        </select>
+      </div>
 
       {/* Mobile-First Product Cards (< md) */}
       <div className="space-y-3 md:hidden">
-        {products.length === 0 ? (
+        {filteredProducts.length === 0 ? (
           <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
             {t.products.empty}
           </div>
         ) : (
-          products.map((p) => (
+          filteredProducts.map((p) => (
             <article
               key={p.id}
               className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm"
@@ -440,7 +530,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
-              {products.length === 0 ? (
+              {filteredProducts.length === 0 ? (
                 <tr>
                   <td
                     colSpan={7}
@@ -450,7 +540,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
                   </td>
                 </tr>
               ) : (
-                products.map((p) => (
+                filteredProducts.map((p) => (
                   <tr key={p.id} className="hover:bg-zinc-50/60">
                     <td className="px-4 py-3">
                       <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
