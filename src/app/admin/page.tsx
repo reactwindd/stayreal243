@@ -67,24 +67,24 @@ export default async function AdminOverviewPage() {
         </div>
       </div>
 
-      {/* Hick's Law: Strictly 4 high-signal KPIs */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Hick's Law: Strictly 4 high-signal KPIs (2x2 on mobile, 4-col on desktop) */}
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
             <div
               key={card.label}
-              className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm"
+              className="rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm sm:p-5"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-start justify-between gap-2">
                 <p className="text-xs font-medium text-zinc-500">
                   {card.label}
                 </p>
-                <span className={`rounded-lg p-2 ${card.tone}`}>
-                  <Icon className="h-4 w-4" />
+                <span className={`shrink-0 rounded-lg p-1.5 sm:p-2 ${card.tone}`}>
+                  <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </span>
               </div>
-              <p className="mt-3 text-2xl font-bold tracking-tight text-zinc-900">
+              <p className="mt-2.5 truncate text-lg font-bold tracking-tight text-zinc-900 sm:mt-3 sm:text-2xl">
                 {card.value}
               </p>
             </div>
