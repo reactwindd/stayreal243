@@ -8,13 +8,12 @@
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inpin HongmengTi", "印品鸿蒙体", "HarmonyOS Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
 
-/* Larger, bolder Chinese typography prioritizing Inpin HongmengTi / HarmonyOS Sans SC */
+/* Larger, bolder Chinese typography */
 [data-locale="zh"] {
   font-size: 16px;
-  font-family: "Inpin HongmengTi", "印品鸿蒙体", "HarmonyOS Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
 }
 
 [data-locale="zh"] .text-xs {

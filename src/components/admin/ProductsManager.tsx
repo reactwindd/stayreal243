@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { Camera, Gem, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { deleteProductAction, upsertProductAction } from "@/app/admin/actions";
 import { COST_CURRENCIES, formatCost, formatMYR } from "@/lib/format";
-import { hapticError, hapticSuccess, hapticWarning } from "@/lib/haptics";
+import { hapticError, hapticSuccess, hapticTap, hapticWarning } from "@/lib/haptics";
 import { FloatingSheet } from "./FloatingSheet";
+import { ImageLightbox } from "./ImageLightbox";
 import { useLocale } from "./LocaleProvider";
 import { MotionButton } from "./MotionButton";
 import { SquareImageCropper } from "./SquareImageCropper";
@@ -93,6 +94,11 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
     mode: "create" | "edit";
   } | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [enlargedImage, setEnlargedImage] = useState<{
+    src: string;
+    title: string;
+    subtitle?: string;
+  } | null>(null);
 
   const groupedProducts = useMemo(() => {
     const map = new Map<
@@ -539,11 +545,25 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-white">
                     {group.coverPhotoKey ? (
-                      <img
-                        src={`/api/admin/products/photo?key=${encodeURIComponent(group.coverPhotoKey)}`}
-                        alt={group.name}
-                        className="h-full w-full object-cover"
-                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticTap();
+                          setEnlargedImage({
+                            src: `/api/admin/products/photo?key=${encodeURIComponent(group.coverPhotoKey!)}`,
+                            title: group.name,
+                            subtitle: group.category || undefined,
+                          });
+                        }}
+                        aria-label={`Enlarge ${group.name} photo`}
+                        className="h-full w-full cursor-zoom-in transition hover:opacity-90 active:scale-95"
+                      >
+                        <img
+                          src={`/api/admin/products/photo?key=${encodeURIComponent(group.coverPhotoKey)}`}
+                          alt={group.name}
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
                     ) : (
                       <Gem className="h-5 w-5 text-zinc-300" />
                     )}
@@ -577,13 +597,25 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       {v.photoKey && v.photoKey !== group.coverPhotoKey && (
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            hapticTap();
+                            setEnlargedImage({
+                              src: `/api/admin/products/photo?key=${encodeURIComponent(v.photoKey!)}`,
+                              title: `${v.name} · ${v.spec}`,
+                              subtitle: v.supplier || undefined,
+                            });
+                          }}
+                          aria-label={`Enlarge ${v.name} ${v.spec} photo`}
+                          className="flex h-10 w-10 shrink-0 cursor-zoom-in items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 transition hover:opacity-90 active:scale-95"
+                        >
                           <img
                             src={`/api/admin/products/photo?key=${encodeURIComponent(v.photoKey)}`}
                             alt={v.spec}
                             className="h-full w-full object-cover"
                           />
-                        </div>
+                        </button>
                       )}
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-zinc-900">
@@ -825,6 +857,11 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
           </form>
         </div>
       )}
+
+      <ImageLightbox
+        image={enlargedImage}
+        onClose={() => setEnlargedImage(null)}
+      />
 
       {cropTarget && (
         <SquareImageCropper

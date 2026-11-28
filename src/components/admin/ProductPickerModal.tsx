@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { Gem, Search, X } from "lucide-react";
 import { formatMYR } from "@/lib/format";
+import { hapticTap } from "@/lib/haptics";
+import { ImageLightbox } from "./ImageLightbox";
 import { useLocale } from "./LocaleProvider";
 
 export interface PickerProductOption {
@@ -32,6 +34,11 @@ export function ProductPickerModal({
   const { t } = useLocale();
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [enlarged, setEnlarged] = useState<{
+    src: string;
+    title: string;
+    subtitle?: string;
+  } | null>(null);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -148,11 +155,25 @@ export function ProductPickerModal({
                 <div className="flex items-center gap-3 border-b border-zinc-100 bg-zinc-50/70 px-3.5 py-2.5">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-white">
                     {group.coverPhotoKey ? (
-                      <img
-                        src={`/api/admin/products/photo?key=${encodeURIComponent(group.coverPhotoKey)}`}
-                        alt={group.name}
-                        className="h-full w-full object-cover"
-                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticTap();
+                          setEnlarged({
+                            src: `/api/admin/products/photo?key=${encodeURIComponent(group.coverPhotoKey!)}`,
+                            title: group.name,
+                            subtitle: group.category || undefined,
+                          });
+                        }}
+                        aria-label={`Enlarge ${group.name} photo`}
+                        className="h-full w-full cursor-zoom-in transition hover:opacity-90 active:scale-95"
+                      >
+                        <img
+                          src={`/api/admin/products/photo?key=${encodeURIComponent(group.coverPhotoKey)}`}
+                          alt={group.name}
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
                     ) : (
                       <Gem className="h-4 w-4 text-zinc-300" />
                     )}
@@ -211,6 +232,7 @@ export function ProductPickerModal({
           )}
         </div>
       </section>
+      <ImageLightbox image={enlarged} onClose={() => setEnlarged(null)} />
     </div>
   );
 }
