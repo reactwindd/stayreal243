@@ -9,12 +9,14 @@ import {
   FolderTree,
   Gem,
   LayoutDashboard,
+  LogOut,
   Menu,
   PackageCheck,
   Settings,
   Users,
   X,
 } from "lucide-react";
+import { adminSignOutAction } from "@/app/admin/actions";
 import { hapticTap } from "@/lib/haptics";
 import { LanguageToggle, useLocale } from "./LocaleProvider";
 
@@ -84,6 +86,16 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
         <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600">
           <p className="font-medium text-zinc-900">{t.signedInAdmin}</p>
           <p className="mt-0.5 truncate">{userEmail || "Passkey Session"}</p>
+          <form action={adminSignOutAction} className="mt-2.5">
+            <button
+              type="submit"
+              onClick={() => hapticTap()}
+              className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 hover:text-zinc-900"
+            >
+              <LogOut className="h-3.5 w-3.5 shrink-0" />
+              {t.signOut}
+            </button>
+          </form>
         </div>
       </div>
     </div>

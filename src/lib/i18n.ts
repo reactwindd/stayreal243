@@ -6,6 +6,7 @@ export const MESSAGES = {
   en: {
     brandSubtitle: "Jewelry Order Book",
     signedInAdmin: "Signed in (ADMIN)",
+    signOut: "Sign out",
     menu: "Menu",
     nav: {
       overview: "Overview",
@@ -253,6 +254,7 @@ export const MESSAGES = {
   zh: {
     brandSubtitle: "首饰订单簿",
     signedInAdmin: "已登录 (管理员)",
+    signOut: "退出登录",
     menu: "菜单",
     nav: {
       overview: "总览",

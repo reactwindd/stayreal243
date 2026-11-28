@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { signOut } from "@/auth";
 import { getDb } from "@/db";
 import {
   auditLogs,
@@ -16,6 +17,10 @@ import {
 import { requireAdmin } from "@/lib/admin-guard";
 import { RING_SIZES, todayMY, toCents } from "@/lib/format";
 import { isR2Configured, uploadPrivateReceipt } from "@/lib/r2";
+
+export async function adminSignOutAction() {
+  await signOut({ redirectTo: "/admin/login" });
+}
 
 const statusSchema = z.enum([
   "PENDING",
