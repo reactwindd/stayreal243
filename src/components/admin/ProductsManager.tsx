@@ -233,17 +233,32 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
         </button>
       </div>
 
-      {/* Collapsible Dedicated Add Product Form */}
+      {/* Floating Add Product Modal / Bottom-Sheet */}
       {addOpen && (
-        <form
-          onSubmit={handleCreate}
-          className="grid grid-cols-1 gap-3.5 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:grid-cols-3 sm:p-5"
-        >
-        <h2 className="text-sm font-semibold text-zinc-900 sm:col-span-3">
-          {t.products.addTitle}
-        </h2>
+        <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-4">
+          <div
+            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[1px]"
+            onClick={() => setAddOpen(false)}
+          />
+          <form
+            onSubmit={handleCreate}
+            className="relative z-10 max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-zinc-200 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-zinc-900">
+                {t.products.addTitle}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setAddOpen(false)}
+                className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
 
-        <div className="flex items-center gap-4 sm:col-span-3">
+        <div className="flex items-center gap-4 sm:col-span-2">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50 sm:h-20 sm:w-20">
             {newProductPreview ? (
               <img
@@ -277,7 +292,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
         </div>
 
         {photoError && (
-          <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 sm:col-span-3">
+          <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 sm:col-span-2">
             {photoError}
           </p>
         )}
@@ -391,17 +406,26 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
           )}
         </div>
 
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={isPending}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50 sm:w-auto"
-          >
-            <Plus className="h-4 w-4" />
-            {isPending ? t.products.saving : t.products.addBtn}
-          </button>
+              <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
+                <button
+                  type="button"
+                  onClick={() => setAddOpen(false)}
+                  className="rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                >
+                  {t.products.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                >
+                  <Plus className="h-4 w-4" />
+                  {isPending ? t.products.saving : t.products.addBtn}
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
-      </form>
       )}
 
       {/* Top Search & Workflow Filters */}

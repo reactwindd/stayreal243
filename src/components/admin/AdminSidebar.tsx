@@ -90,22 +90,23 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
 
   return (
     <>
-      {/* Mobile top bar */}
+      {/* Mobile top bar (Menu button on the left) */}
       <div className="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3 lg:hidden">
-        <span className="text-base font-semibold text-zinc-900">
-          stayreal243
-        </span>
-        <div className="flex items-center gap-2">
-          <LanguageToggle />
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+            aria-label={t.menu}
           >
             <Menu className="h-4 w-4" />
-            {t.menu}
+            <span>{t.menu}</span>
           </button>
+          <span className="text-base font-semibold text-zinc-900">
+            stayreal243
+          </span>
         </div>
+        <LanguageToggle />
       </div>
 
       {/* Mobile slide-over */}

@@ -97,44 +97,71 @@ export function CategoriesManager({
         </button>
       </div>
 
-      {/* Collapsible Dedicated Add Category Form */}
+      {/* Floating Add Category Modal / Bottom-Sheet */}
       {addOpen && (
-        <form
-          onSubmit={handleSubmit}
-          className="grid grid-cols-1 items-end gap-3.5 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:grid-cols-3 sm:p-5"
-        >
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-zinc-700">
-              {t.categories.nameLabel}
-            </span>
-            <input
-              required
-              placeholder={t.categories.namePlaceholder}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-zinc-700">
-              {t.categories.descLabel}
-            </span>
-            <input
-              placeholder={t.categories.descPlaceholder}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={isPending}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+        <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-4">
+          <div
+            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[1px]"
+            onClick={() => setAddOpen(false)}
+          />
+          <form
+            onSubmit={handleSubmit}
+            className="relative z-10 w-full max-w-md space-y-4 rounded-t-2xl border border-zinc-200 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
           >
-            <Plus className="h-4 w-4" />
-            {isPending ? t.products.saving : t.categories.addBtn}
-          </button>
-        </form>
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-zinc-900">
+                {t.categories.addBtn}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setAddOpen(false)}
+                className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-zinc-700">
+                {t.categories.nameLabel}
+              </span>
+              <input
+                required
+                placeholder={t.categories.namePlaceholder}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-zinc-700">
+                {t.categories.descLabel}
+              </span>
+              <input
+                placeholder={t.categories.descPlaceholder}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setAddOpen(false)}
+                className="rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+              >
+                {t.products.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+              >
+                <Plus className="h-4 w-4" />
+                {isPending ? t.products.saving : t.categories.addBtn}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Top Search Bar */}
