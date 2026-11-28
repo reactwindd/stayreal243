@@ -7,6 +7,7 @@ import {
   importLegacyRecordsBatchAction,
   updateStoreSettingsAction,
 } from "@/app/admin/actions";
+import { useLocale } from "./LocaleProvider";
 
 interface SettingsData {
   brandName: string;
@@ -59,6 +60,7 @@ export function SettingsAndBackup({
   initial: SettingsData | null;
 }) {
   const router = useRouter();
+  const { t } = useLocale();
   const [isPending, startTransition] = useTransition();
   const [brandName, setBrandName] = useState(
     initial?.brandName ?? "stayreal243"
@@ -277,7 +279,7 @@ export function SettingsAndBackup({
         className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm"
       >
         <h2 className="text-base font-semibold text-zinc-900">
-          Store, DuitNow & Policy Settings
+          {t.settings.storeHeading}
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block">
@@ -353,7 +355,7 @@ export function SettingsAndBackup({
             className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
-            {isPending ? "Saving..." : "Save Settings"}
+            {isPending ? t.settings.saving : t.settings.saveBtn}
           </button>
         </div>
       </form>
@@ -361,7 +363,7 @@ export function SettingsAndBackup({
       {/* Legacy Jewelry Order Book JSON Backup Importer (Chunked) */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
         <h2 className="text-base font-semibold text-zinc-900">
-          Import Legacy Order Book Backup (JSON)
+          {t.settings.importHeading}
         </h2>
         <p className="mt-1 text-sm text-zinc-500">
           Exported from your previous ChatGPT IndexedDB app (
@@ -379,7 +381,7 @@ export function SettingsAndBackup({
             }`}
           >
             <UploadCloud className="h-4 w-4" />
-            {importing ? "Importing..." : "Select JSON Backup File"}
+            {importing ? t.settings.importing : t.settings.importBtn}
             <input
               type="file"
               accept="application/json,.json"

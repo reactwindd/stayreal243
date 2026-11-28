@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Plus } from "lucide-react";
 import { createCategoryAction } from "@/app/admin/actions";
+import { useLocale } from "./LocaleProvider";
 
 interface CategoryRow {
   id: string;
@@ -16,6 +17,7 @@ export function CategoriesManager({
 }: {
   categories: CategoryRow[];
 }) {
+  const { t } = useLocale();
   const [isPending, startTransition] = useTransition();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -54,7 +56,7 @@ export function CategoriesManager({
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
         >
           <Plus className="h-4 w-4" />
-          {isPending ? "Saving..." : "Add Category"}
+          {isPending ? t.products.saving : t.categories.addBtn}
         </button>
       </form>
 

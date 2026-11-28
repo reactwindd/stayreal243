@@ -5,12 +5,14 @@ import { Check, Factory } from "lucide-react";
 import { updateProcurementBoughtAction } from "@/app/admin/actions";
 import { formatCost } from "@/lib/format";
 import type { ProcurementGroup } from "@/lib/admin-queries";
+import { useLocale } from "./LocaleProvider";
 
 export function ProcurementTable({
   groups,
 }: {
   groups: ProcurementGroup[];
 }) {
+  const { t } = useLocale();
   const [isPending, startTransition] = useTransition();
 
   function markLineOrdered(lineId: string, qty: number) {
@@ -37,7 +39,7 @@ export function ProcurementTable({
       <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center">
         <Factory className="mx-auto mb-2 h-8 w-8 text-zinc-400" />
         <p className="text-sm font-medium text-zinc-700">
-          No approved orders need factory procurement right now.
+          {t.procurement.empty}
         </p>
       </div>
     );
@@ -87,8 +89,8 @@ export function ProcurementTable({
                   }`}
                 >
                   {group.toOrderQty > 0
-                    ? `Need to Order: ${group.toOrderQty}`
-                    : "Fully Ordered"}
+                    ? `${t.procurement.needToOrder}: ${group.toOrderQty}`
+                    : t.procurement.fullyOrdered}
                 </p>
               </div>
               {group.toOrderQty > 0 && (
@@ -99,7 +101,7 @@ export function ProcurementTable({
                   className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
                 >
                   <Check className="h-3.5 w-3.5" />
-                  Mark All Ordered
+                  {t.procurement.markAllOrdered}
                 </button>
               )}
             </div>

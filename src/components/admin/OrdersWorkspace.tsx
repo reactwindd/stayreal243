@@ -3,12 +3,14 @@
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { formatMYR, ORDER_STATUS_META } from "@/lib/format";
+import { useLocale } from "./LocaleProvider";
 import {
   AdminOrderRecord,
   OrderInspectionDrawer,
 } from "./OrderInspectionDrawer";
 
 export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
+  const { t } = useLocale();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [selectedOrder, setSelectedOrder] =
@@ -35,7 +37,7 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search order code, customer, IG, phone..."
+            placeholder={t.orders.searchPlaceholder}
             className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-9 pr-4 text-sm outline-none focus:border-zinc-900"
           />
         </div>
@@ -53,7 +55,7 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                     : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
                 }`}
               >
-                {key === "ALL" ? "All Orders" : ORDER_STATUS_META[key].label}
+                {key === "ALL" ? t.orders.allOrders : t.status[key]}
               </button>
             )
           )}
@@ -66,12 +68,12 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
           <table className="w-full text-left text-sm">
             <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500">
               <tr>
-                <th className="px-4 py-3.5">Order ID & Date</th>
-                <th className="px-4 py-3.5">Customer</th>
-                <th className="px-4 py-3.5">Total (MYR)</th>
-                <th className="px-4 py-3.5">Receipt</th>
-                <th className="px-4 py-3.5">Status</th>
-                <th className="px-4 py-3.5 text-right">Quick Action</th>
+                <th className="px-4 py-3.5">{t.orders.colOrder}</th>
+                <th className="px-4 py-3.5">{t.orders.colCustomer}</th>
+                <th className="px-4 py-3.5">{t.orders.colTotal}</th>
+                <th className="px-4 py-3.5">{t.orders.colReceipt}</th>
+                <th className="px-4 py-3.5">{t.orders.colStatus}</th>
+                <th className="px-4 py-3.5 text-right">{t.orders.colAction}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
@@ -81,7 +83,7 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                     colSpan={6}
                     className="px-4 py-10 text-center text-sm text-zinc-500"
                   >
-                    No orders match your filter.
+                    {t.orders.empty}
                   </td>
                 </tr>
               ) : (
@@ -112,11 +114,11 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                       <td className="px-4 py-3.5 text-xs">
                         {order.receiptKey ? (
                           <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-1 font-medium text-emerald-700">
-                            Uploaded
+                            {t.orders.uploaded}
                           </span>
                         ) : (
                           <span className="inline-flex items-center rounded-md bg-zinc-100 px-2 py-1 text-zinc-500">
-                            Missing
+                            {t.orders.missing}
                           </span>
                         )}
                       </td>
@@ -124,7 +126,7 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                         <span
                           className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${meta.badgeClass}`}
                         >
-                          {meta.label}
+                          {t.status[order.status]}
                         </span>
                       </td>
                       <td className="px-4 py-3.5 text-right">
@@ -133,7 +135,7 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                           onClick={() => setSelectedOrder(order)}
                           className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-zinc-800"
                         >
-                          Inspect
+                          {t.orders.inspect}
                         </button>
                       </td>
                     </tr>

@@ -13,19 +13,21 @@ import {
   Settings,
   X,
 } from "lucide-react";
-
-const NAV_ITEMS = [
-  { href: "/admin", label: "Overview", icon: LayoutDashboard },
-  { href: "/admin/orders", label: "Orders", icon: PackageCheck },
-  { href: "/admin/procurement", label: "Factory Order List", icon: Factory },
-  { href: "/admin/products", label: "Products", icon: Gem },
-  { href: "/admin/categories", label: "Categories", icon: FolderTree },
-  { href: "/admin/settings", label: "Settings & Backup", icon: Settings },
-];
+import { LanguageToggle, useLocale } from "./LocaleProvider";
 
 export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const { t } = useLocale();
+
+  const navItems = [
+    { href: "/admin", label: t.nav.overview, icon: LayoutDashboard },
+    { href: "/admin/orders", label: t.nav.orders, icon: PackageCheck },
+    { href: "/admin/procurement", label: t.nav.procurement, icon: Factory },
+    { href: "/admin/products", label: t.nav.products, icon: Gem },
+    { href: "/admin/categories", label: t.nav.categories, icon: FolderTree },
+    { href: "/admin/settings", label: t.nav.settings, icon: Settings },
+  ];
 
   const navContent = (
     <div className="flex h-full flex-col justify-between p-4">
@@ -35,7 +37,7 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
             <p className="text-base font-semibold tracking-tight text-zinc-900">
               stayreal243
             </p>
-            <p className="text-xs text-zinc-500">Jewelry Order Book</p>
+            <p className="text-xs text-zinc-500">{t.brandSubtitle}</p>
           </div>
           <button
             type="button"
@@ -48,7 +50,7 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
         </div>
 
         <nav className="space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const active =
               item.href === "/admin"
                 ? pathname === "/admin"
@@ -73,9 +75,15 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
         </nav>
       </div>
 
-      <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600">
-        <p className="font-medium text-zinc-900">Signed in (ADMIN)</p>
-        <p className="mt-0.5 truncate">{userEmail || "Passkey Session"}</p>
+      <div className="space-y-3">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-xs text-zinc-500">Language / 语言</span>
+          <LanguageToggle />
+        </div>
+        <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600">
+          <p className="font-medium text-zinc-900">{t.signedInAdmin}</p>
+          <p className="mt-0.5 truncate">{userEmail || "Passkey Session"}</p>
+        </div>
       </div>
     </div>
   );
@@ -87,14 +95,17 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
         <span className="text-base font-semibold text-zinc-900">
           stayreal243
         </span>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700"
-        >
-          <Menu className="h-4 w-4" />
-          Menu
-        </button>
+        <div className="flex items-center gap-2">
+          <LanguageToggle />
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-700"
+          >
+            <Menu className="h-4 w-4" />
+            {t.menu}
+          </button>
+        </div>
       </div>
 
       {/* Mobile slide-over */}

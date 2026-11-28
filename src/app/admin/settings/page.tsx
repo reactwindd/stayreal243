@@ -1,21 +1,24 @@
 import { getAdminSettings } from "@/lib/admin-queries";
+import { MESSAGES } from "@/lib/i18n";
+import { getServerLocale } from "@/lib/i18n-server";
 import { SettingsAndBackup } from "@/components/admin/SettingsAndBackup";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminSettingsPage() {
-  const settings = await getAdminSettings();
+  const [settings, locale] = await Promise.all([
+    getAdminSettings(),
+    getServerLocale(),
+  ]);
+  const t = MESSAGES[locale].settings;
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
-          Settings & Backup Import
+          {t.title}
         </h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          Configure DuitNow transfer details, non-refundable policy, and migrate
-          your existing IndexedDB JSON backup.
-        </p>
+        <p className="mt-1 text-sm text-zinc-500">{t.subtitle}</p>
       </div>
       <SettingsAndBackup initial={settings} />
     </div>

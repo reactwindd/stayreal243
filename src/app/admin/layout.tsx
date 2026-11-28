@@ -1,5 +1,7 @@
 import { auth } from "@/auth";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
+import { LocaleProvider } from "@/components/admin/LocaleProvider";
+import { getServerLocale } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
 
@@ -8,19 +10,21 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await auth();
+  const [session, locale] = await Promise.all([auth(), getServerLocale()]);
 
   // /admin/login renders without the admin sidebar shell
   if (!session?.user || session.user.role !== "ADMIN") {
-    return <>{children}</>;
+    return <LocaleProvider initialLocale={locale}>{children}</LocaleProvider>;
   }
 
   return (
-    <div className="min-h-screen lg:flex">
-      <AdminSidebar userEmail={session.user.email} />
-      <main className="flex-1 px-4 py-6 sm:px-8 lg:py-8">
-        <div className="mx-auto max-w-6xl">{children}</div>
-      </main>
-    </div>
+    <LocaleProvider initialLocale={locale}>
+      <div className="min-h-screen lg:flex">
+        <AdminSidebar userEmail={session.user.email} />
+        <main className="flex-1 px-4 py-6 sm:px-8 lg:py-8">
+          <div className="mx-auto max-w-6xl">{children}</div>
+        </main>
+      </div>
+    </LocaleProvider>
   );
 }

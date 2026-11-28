@@ -20,6 +20,7 @@ import {
   formatMYR,
   ORDER_STATUS_META,
 } from "@/lib/format";
+import { useLocale } from "./LocaleProvider";
 
 export interface AdminOrderRecord {
   id: string;
@@ -67,6 +68,7 @@ export function OrderInspectionDrawer({
   order: AdminOrderRecord | null;
   onClose: () => void;
 }) {
+  const { t } = useLocale();
   const [isPending, startTransition] = useTransition();
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
   const [receiptError, setReceiptError] = useState<string | null>(null);
@@ -171,7 +173,7 @@ export function OrderInspectionDrawer({
               <span
                 className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusMeta.badgeClass}`}
               >
-                {statusMeta.label}
+                {t.status[order.status]}
               </span>
             </div>
             <p className="mt-0.5 text-xs text-zinc-500">
@@ -198,11 +200,11 @@ export function OrderInspectionDrawer({
           <div className="flex flex-col rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-semibold text-zinc-900">
-                Payment Receipt (Private R2)
+                {t.drawer.receiptTitle}
               </h3>
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
                 <Upload className="h-3.5 w-3.5" />
-                {uploading ? "Uploading..." : "Upload Receipt"}
+                {uploading ? t.drawer.uploading : t.drawer.uploadReceipt}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,application/pdf"
@@ -379,7 +381,7 @@ export function OrderInspectionDrawer({
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
             >
               <CheckCircle2 className="h-4 w-4" />
-              Approve Payment
+              {t.drawer.approvePayment}
             </button>
             <button
               type="button"
@@ -388,7 +390,7 @@ export function OrderInspectionDrawer({
               className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-50"
             >
               <XCircle className="h-4 w-4" />
-              Reject Receipt
+              {t.drawer.rejectReceipt}
             </button>
             <button
               type="button"
@@ -397,7 +399,7 @@ export function OrderInspectionDrawer({
               className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50"
             >
               <Truck className="h-4 w-4" />
-              Mark Shipped
+              {t.drawer.markShipped}
             </button>
           </div>
 
@@ -409,7 +411,7 @@ export function OrderInspectionDrawer({
               onClick={() => handleStatus("CANCELLED")}
               className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-100 disabled:opacity-50"
             >
-              Cancel Order
+              {t.drawer.cancelOrder}
             </button>
             <button
               type="button"
@@ -418,7 +420,7 @@ export function OrderInspectionDrawer({
               className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Delete
+              {t.drawer.deleteOrder}
             </button>
           </div>
         </footer>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Crop, X, ZoomIn } from "lucide-react";
+import { useLocale } from "./LocaleProvider";
 
 const VIEWPORT_PX = 300;
 const OUTPUT_PX = 800;
@@ -15,6 +16,7 @@ export function SquareImageCropper({
   onCancel: () => void;
   onCropped: (croppedFile: File, previewUrl: string) => void;
 }) {
+  const { t } = useLocale();
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [naturalSize, setNaturalSize] = useState({ w: 1, h: 1 });
   const [zoom, setZoom] = useState(1);
@@ -131,7 +133,7 @@ export function SquareImageCropper({
           <div className="flex items-center gap-2">
             <Crop className="h-4 w-4 text-zinc-700" />
             <h3 className="text-base font-semibold text-zinc-900">
-              Crop Image (1:1 Square)
+              {t.products.cropTitle}
             </h3>
           </div>
           <button
@@ -143,10 +145,7 @@ export function SquareImageCropper({
           </button>
         </div>
 
-        <p className="mb-3 text-xs text-zinc-500">
-          Drag to reposition and use the slider to zoom. Output is forced to a
-          1:1 square ({OUTPUT_PX}×{OUTPUT_PX}px).
-        </p>
+        <p className="mb-3 text-xs text-zinc-500">{t.products.cropDesc}</p>
 
         {/* Forced 1:1 square viewport */}
         <div className="flex justify-center">
@@ -218,7 +217,7 @@ export function SquareImageCropper({
             onClick={onCancel}
             className="rounded-xl border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
           >
-            Cancel
+            {t.products.cancel}
           </button>
           <button
             type="button"
@@ -226,7 +225,7 @@ export function SquareImageCropper({
             className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800"
           >
             <Check className="h-4 w-4" />
-            Use 1:1 Photo
+            {t.products.usePhoto}
           </button>
         </div>
       </div>

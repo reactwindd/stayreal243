@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Camera, Gem, Plus } from "lucide-react";
 import { upsertProductAction } from "@/app/admin/actions";
 import { COST_CURRENCIES, formatCost, formatMYR } from "@/lib/format";
+import { useLocale } from "./LocaleProvider";
 import { SquareImageCropper } from "./SquareImageCropper";
 
 interface ProductRow {
@@ -25,6 +26,7 @@ interface ProductRow {
 
 export function ProductsManager({ products }: { products: ProductRow[] }) {
   const router = useRouter();
+  const { t } = useLocale();
   const [isPending, startTransition] = useTransition();
   const [name, setName] = useState("");
   const [spec, setSpec] = useState("");
@@ -111,7 +113,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
         className="grid grid-cols-1 gap-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:grid-cols-3"
       >
         <h2 className="text-sm font-semibold text-zinc-900 sm:col-span-3">
-          Add Jewelry Item / Variant
+          {t.products.addTitle}
         </h2>
 
         {/* 1:1 Photo Picker */}
@@ -130,7 +132,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
           <div>
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
               <Camera className="h-3.5 w-3.5" />
-              {newProductPreview ? "Change 1:1 Photo" : "Upload & Crop 1:1 Photo"}
+              {newProductPreview ? t.products.changeCrop : t.products.uploadCrop}
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -143,7 +145,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
               />
             </label>
             <p className="mt-1 text-[11px] text-zinc-500">
-              Forced 1:1 square crop (800×800 JPEG, max 5MB).
+              {t.products.cropHint}
             </p>
           </div>
         </div>
@@ -250,12 +252,12 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
           <table className="w-full text-left text-sm">
             <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500">
               <tr>
-                <th className="px-4 py-3">Photo (1:1)</th>
-                <th className="px-4 py-3">Product & Variant</th>
-                <th className="px-4 py-3">Category</th>
-                <th className="px-4 py-3">Supplier</th>
-                <th className="px-4 py-3">Factory Cost</th>
-                <th className="px-4 py-3">Retail (MYR)</th>
+                <th className="px-4 py-3">{t.products.colPhoto}</th>
+                <th className="px-4 py-3">{t.products.colProduct}</th>
+                <th className="px-4 py-3">{t.products.colCategory}</th>
+                <th className="px-4 py-3">{t.products.colSupplier}</th>
+                <th className="px-4 py-3">{t.products.colCost}</th>
+                <th className="px-4 py-3">{t.products.colRetail}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
