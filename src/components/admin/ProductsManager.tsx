@@ -261,8 +261,8 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
   return (
     <div className="space-y-5">
       {/* Page Title + Inline + Add Button */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
             {t.products.title}
           </h1>
@@ -271,9 +271,9 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
         <button
           type="button"
           onClick={() => setAddOpen((v) => !v)}
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800"
+          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-900 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4 shrink-0" />
           {addOpen ? t.orders.closeForm : t.products.addBtn}
         </button>
       </div>
@@ -528,8 +528,8 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
               className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm"
             >
               {/* Product Group Header */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3.5 sm:px-5">
-                <div className="flex min-w-0 items-center gap-3">
+              <div className="flex items-center justify-between gap-3 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3.5 sm:px-5">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-white">
                     {group.coverPhotoKey ? (
                       <img
@@ -555,7 +555,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
                 <button
                   type="button"
                   onClick={() => openAddVariantForProduct(group)}
-                  className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                  className="shrink-0 whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
                 >
                   {t.products.addVariant}
                 </button>

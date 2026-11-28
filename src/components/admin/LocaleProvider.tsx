@@ -55,12 +55,12 @@ export function LanguageToggle() {
     <div
       role="group"
       aria-label="Language"
-      className="inline-flex rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 text-xs font-medium"
+      className="inline-flex shrink-0 rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 text-xs font-medium"
     >
       <button
         type="button"
         onClick={() => setLocale("en")}
-        className={`rounded-md px-2 py-1 transition ${
+        className={`whitespace-nowrap rounded-md px-2.5 py-1 transition ${
           locale === "en"
             ? "bg-white text-zinc-900 shadow-xs"
             : "text-zinc-500 hover:text-zinc-800"
@@ -71,7 +71,7 @@ export function LanguageToggle() {
       <button
         type="button"
         onClick={() => setLocale("zh")}
-        className={`rounded-md px-2 py-1 transition ${
+        className={`whitespace-nowrap rounded-md px-2.5 py-1 transition ${
           locale === "zh"
             ? "bg-white text-zinc-900 shadow-xs"
             : "text-zinc-500 hover:text-zinc-800"

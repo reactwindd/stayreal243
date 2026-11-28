@@ -39,7 +39,7 @@ export default async function AdminProcurementPage({
               ? "/admin/procurement"
               : "/admin/procurement?includePending=1"
           }
-          className="rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+          className="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
         >
           {includePending ? t.showingAll : t.includePending}
         </Link>

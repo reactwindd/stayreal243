@@ -171,7 +171,7 @@ export function OrderInspectionDrawer({
                 {order.code}
               </h2>
               <span
-                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusMeta.badgeClass}`}
+                className={`inline-flex shrink-0 whitespace-nowrap items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusMeta.badgeClass}`}
               >
                 {t.status[order.status]}
               </span>
@@ -375,45 +375,45 @@ export function OrderInspectionDrawer({
           </div>
         </div>
 
-        {/* Footer Actions — Fitts's Law: Large primary approval buttons physically separated from destructive actions */}
-        <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-zinc-200 bg-zinc-50 px-6 py-4">
-          <div className="flex flex-wrap items-center gap-3">
+        {/* Footer Actions — Fitts's Law: Uniform primary buttons separated from destructive actions */}
+        <footer className="flex flex-col gap-3 border-t border-zinc-200 bg-zinc-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
             <button
               type="button"
               disabled={isPending}
               onClick={() => handleStatus("APPROVED")}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
             >
-              <CheckCircle2 className="h-4 w-4" />
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
               {t.drawer.approvePayment}
             </button>
             <button
               type="button"
               disabled={isPending}
               onClick={() => handleStatus("REJECTED")}
-              className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-50"
             >
-              <XCircle className="h-4 w-4" />
+              <XCircle className="h-4 w-4 shrink-0" />
               {t.drawer.rejectReceipt}
             </button>
             <button
               type="button"
               disabled={isPending}
               onClick={() => handleStatus("SHIPPED")}
-              className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50"
+              className="col-span-2 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50 sm:col-span-1"
             >
-              <Truck className="h-4 w-4" />
+              <Truck className="h-4 w-4 shrink-0" />
               {t.drawer.markShipped}
             </button>
           </div>
 
           {/* Physically separated destructive zone */}
-          <div className="flex items-center gap-2 border-l border-zinc-200 pl-4">
+          <div className="flex items-center justify-end gap-2 border-t border-zinc-200 pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
             <button
               type="button"
               disabled={isPending}
               onClick={() => handleStatus("CANCELLED")}
-              className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-100 disabled:opacity-50"
+              className="whitespace-nowrap rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-100 disabled:opacity-50"
             >
               {t.drawer.cancelOrder}
             </button>
@@ -421,9 +421,9 @@ export function OrderInspectionDrawer({
               type="button"
               disabled={isPending}
               onClick={handleDelete}
-              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="h-3.5 w-3.5 shrink-0" />
               {t.drawer.deleteOrder}
             </button>
           </div>

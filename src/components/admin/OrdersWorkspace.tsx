@@ -72,14 +72,14 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
           </select>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {(["ALL", "PENDING", "APPROVED", "SHIPPED", "REJECTED"] as const).map(
             (key) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setStatusFilter(key)}
-                className={`rounded-xl px-3 py-2 text-xs font-medium transition ${
+                className={`shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-medium transition ${
                   statusFilter === key
                     ? "bg-zinc-900 text-white"
                     : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
@@ -115,7 +115,7 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                     </p>
                   </div>
                   <span
-                    className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${meta.badgeClass}`}
+                    className={`inline-flex shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${meta.badgeClass}`}
                   >
                     {t.status[order.status]}
                   </span>
@@ -206,18 +206,18 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                       </td>
                       <td className="px-4 py-3.5 text-xs">
                         {order.receiptKey ? (
-                          <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-1 font-medium text-emerald-700">
+                          <span className="inline-flex whitespace-nowrap rounded-md bg-emerald-50 px-2 py-1 font-medium text-emerald-700">
                             {t.orders.uploaded}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center rounded-md bg-zinc-100 px-2 py-1 text-zinc-500">
+                          <span className="inline-flex whitespace-nowrap rounded-md bg-zinc-100 px-2 py-1 text-zinc-500">
                             {t.orders.missing}
                           </span>
                         )}
                       </td>
                       <td className="px-4 py-3.5">
                         <span
-                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${meta.badgeClass}`}
+                          className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium ${meta.badgeClass}`}
                         >
                           {t.status[order.status]}
                         </span>
@@ -226,7 +226,7 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                         <button
                           type="button"
                           onClick={() => setSelectedOrder(order)}
-                          className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-zinc-800"
+                          className="whitespace-nowrap rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-zinc-800"
                         >
                           {t.orders.inspect}
                         </button>
