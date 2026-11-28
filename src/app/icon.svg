@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1c1c21" />
+      <stop offset="100%" stop-color="#0e0e11" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0.15" y1="0.1" x2="0.85" y2="0.9">
+      <stop offset="0%" stop-color="#f3dfa7" />
+      <stop offset="50%" stop-color="#d4af64" />
+      <stop offset="100%" stop-color="#a8803c" />
+    </linearGradient>
+  </defs>
+
+  <!-- Full-bleed background for iOS / Android maskable icons -->
+  <rect width="512" height="512" fill="url(#bg)" />
+
+  <!-- Subtle fine outer border inside safe zone -->
+  <rect
+    x="44"
+    y="44"
+    width="424"
+    height="424"
+    rx="88"
+    fill="none"
+    stroke="url(#gold)"
+    stroke-opacity="0.28"
+    stroke-width="3"
+  />
+
+  <!-- Faceted Diamond Crown & Pavilion -->
+  <g fill="none" stroke="url(#gold)" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Outer diamond silhouette -->
+    <polygon points="186,128 326,128 372,186 256,312 140,186" />
+    <!-- Girdle line -->
+    <line x1="140" y1="186" x2="372" y2="186" />
+    <!-- Crown facets -->
+    <polyline points="186,128 214,186 256,128 298,186 326,128" />
+    <!-- Pavilion facets -->
+    <line x1="214" y1="186" x2="256" y2="312" />
+    <line x1="298" y1="186" x2="256" y2="312" />
+  </g>
+
+  <!-- Brand Number Monogram -->
+  <text
+    x="256"
+    y="394"
+    text-anchor="middle"
+    fill="url(#gold)"
+    font-family="Georgia, 'Times New Roman', serif"
+    font-size="68"
+    font-weight="700"
+    letter-spacing="10"
+  >
+    243
+  </text>
+</svg>
