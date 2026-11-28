@@ -1,23 +1,23 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus, X } from "lucide-react";
+import { ChevronDown, Gem, Plus, X } from "lucide-react";
 import { createManualOrderAction } from "@/app/admin/actions";
 import { formatMYR, RING_SIZES } from "@/lib/format";
 import { useLocale } from "./LocaleProvider";
+import {
+  ProductPickerModal,
+  type PickerProductOption,
+} from "./ProductPickerModal";
 
-interface ProductOption {
-  id: string;
-  name: string;
-  spec: string;
-  priceCents: number;
-  ringSizes: string[] | null;
-  ringOtherSize: boolean;
-}
-
-export function ManualOrderForm({ products }: { products: ProductOption[] }) {
+export function ManualOrderForm({
+  products,
+}: {
+  products: PickerProductOption[];
+}) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
 
@@ -177,27 +177,44 @@ export function ManualOrderForm({ products }: { products: ProductOption[] }) {
             />
           </label>
 
-          <label className="block">
+          <div className="block">
             <span className="mb-1 block text-xs font-medium text-zinc-700">
               {t.manualOrder.productLabel}
             </span>
-            <select
-              required
-              value={productId}
-              onChange={(e) => setProductId(e.target.value)}
-              className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm"
+            <button
+              type="button"
+              disabled={products.length === 0}
+              onClick={() => setPickerOpen(true)}
+              className="flex w-full items-center justify-between gap-2 rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-left text-sm hover:border-zinc-400 disabled:opacity-50"
             >
-              {products.length === 0 ? (
-                <option value="">{t.manualOrder.addProductFirst}</option>
+              {selectedProduct ? (
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-zinc-200 bg-zinc-50">
+                    {selectedProduct.photoKey ? (
+                      <img
+                        src={`/api/admin/products/photo?key=${encodeURIComponent(selectedProduct.photoKey)}`}
+                        alt={selectedProduct.name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <Gem className="h-3.5 w-3.5 text-zinc-300" />
+                    )}
+                  </div>
+                  <span className="truncate font-medium text-zinc-900">
+                    {selectedProduct.name} · {selectedProduct.spec} (
+                    {formatMYR(selectedProduct.priceCents)})
+                  </span>
+                </div>
               ) : (
-                products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} · {p.spec} ({formatMYR(p.priceCents)})
-                  </option>
-                ))
+                <span className="text-zinc-400">
+                  {products.length === 0
+                    ? t.manualOrder.addProductFirst
+                    : t.manualOrder.chooseProductBtn}
+                </span>
               )}
-            </select>
-          </label>
+              <ChevronDown className="h-4 w-4 shrink-0 text-zinc-400" />
+            </button>
+          </div>
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
@@ -312,6 +329,19 @@ export function ManualOrderForm({ products }: { products: ProductOption[] }) {
             </div>
           </form>
         </div>
+      )}
+
+      {pickerOpen && (
+        <ProductPickerModal
+          products={products}
+          selectedId={productId}
+          onSelect={(chosen) => {
+            setProductId(chosen.id);
+            setRingSize("");
+            setCustomSize("");
+          }}
+          onClose={() => setPickerOpen(false)}
+        />
       )}
     </div>
   );

@@ -14,12 +14,16 @@ export default async function AdminLayout({
 
   // /admin/login renders without the admin sidebar shell
   if (!session?.user || session.user.role !== "ADMIN") {
-    return <LocaleProvider initialLocale={locale}>{children}</LocaleProvider>;
+    return (
+      <LocaleProvider initialLocale={locale}>
+        <div data-locale={locale}>{children}</div>
+      </LocaleProvider>
+    );
   }
 
   return (
     <LocaleProvider initialLocale={locale}>
-      <div className="min-h-screen lg:flex">
+      <div data-locale={locale} className="min-h-screen lg:flex">
         <AdminSidebar userEmail={session.user.email} />
         <main className="flex-1 px-4 py-6 sm:px-8 lg:py-8">
           <div className="mx-auto max-w-6xl">{children}</div>

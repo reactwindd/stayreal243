@@ -91,6 +91,51 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
   } | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
 
+  const groupedProducts = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        name: string;
+        category: string;
+        supplier: string;
+        coverPhotoKey: string | null;
+        variants: ProductRow[];
+      }
+    >();
+
+    for (const p of filteredProducts) {
+      const cat = (p.category || p.salesCategory || "").trim();
+      if (!map.has(p.name)) {
+        map.set(p.name, {
+          name: p.name,
+          category: cat,
+          supplier: p.supplier,
+          coverPhotoKey: p.photoKey,
+          variants: [],
+        });
+      }
+      const group = map.get(p.name)!;
+      if (!group.coverPhotoKey && p.photoKey) {
+        group.coverPhotoKey = p.photoKey;
+      }
+      group.variants.push(p);
+    }
+
+    return Array.from(map.values());
+  }, [filteredProducts]);
+
+  function openAddVariantForProduct(group: {
+    name: string;
+    category: string;
+    supplier: string;
+  }) {
+    setName(group.name);
+    setCategory(group.category);
+    setSupplier(group.supplier);
+    setSpec("");
+    setAddOpen(true);
+  }
+
   function openEditModal(p: ProductRow) {
     setEditing(p);
     setEditName(p.name);
@@ -470,157 +515,109 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
         </select>
       </div>
 
-      {/* Mobile-First Product Cards (< md) */}
-      <div className="space-y-3 md:hidden">
-        {filteredProducts.length === 0 ? (
+      {/* Grouped Products -> Variants (matches legacy ChatGPT JSON model) */}
+      <div className="space-y-4">
+        {groupedProducts.length === 0 ? (
           <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
             {t.products.empty}
           </div>
         ) : (
-          filteredProducts.map((p) => (
+          groupedProducts.map((group) => (
             <article
-              key={p.id}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm"
+              key={group.name}
+              className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm"
             >
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
-                  {p.photoKey ? (
-                    <img
-                      src={`/api/admin/products/photo?key=${encodeURIComponent(p.photoKey)}`}
-                      alt={p.name}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <Gem className="h-5 w-5 text-zinc-300" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-zinc-900">
-                    {p.name}
-                  </p>
-                  <p className="truncate text-xs text-zinc-500">
-                    {p.spec}
-                    {p.category ? ` · ${p.category}` : ""}
-                  </p>
-                  <div className="mt-1 flex items-center gap-2 text-xs">
-                    <span className="font-semibold text-zinc-900">
-                      {formatMYR(p.priceCents)}
-                    </span>
-                    <span className="text-zinc-400">
-                      ({formatCost(p.costCents, p.costCurrency)})
-                    </span>
+              {/* Product Group Header */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 bg-zinc-50/70 px-4 py-3.5 sm:px-5">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-white">
+                    {group.coverPhotoKey ? (
+                      <img
+                        src={`/api/admin/products/photo?key=${encodeURIComponent(group.coverPhotoKey)}`}
+                        alt={group.name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <Gem className="h-5 w-5 text-zinc-300" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="truncate text-base font-semibold text-zinc-900">
+                      {group.name}
+                    </h3>
+                    <p className="truncate text-xs text-zinc-500">
+                      {group.category || "—"} · {group.variants.length}{" "}
+                      {t.products.variantsCount}
+                    </p>
                   </div>
                 </div>
-              </div>
 
-              <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => openEditModal(p)}
-                  aria-label={`Edit ${p.name}`}
-                  className="rounded-xl p-2.5 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+                  onClick={() => openAddVariantForProduct(group)}
+                  className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
                 >
-                  <Pencil className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(p)}
-                  aria-label={`Delete ${p.name}`}
-                  className="rounded-xl p-2.5 text-rose-600 hover:bg-rose-50"
-                >
-                  <Trash2 className="h-4 w-4" />
+                  {t.products.addVariant}
                 </button>
               </div>
-            </article>
-          ))
-        )}
-      </div>
 
-      {/* Desktop Table (>= md) */}
-      <div className="hidden overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm md:block">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500">
-              <tr>
-                <th className="px-4 py-3">{t.products.colPhoto}</th>
-                <th className="px-4 py-3">{t.products.colProduct}</th>
-                <th className="px-4 py-3">{t.products.colCategory}</th>
-                <th className="px-4 py-3">{t.products.colSupplier}</th>
-                <th className="px-4 py-3">{t.products.colCost}</th>
-                <th className="px-4 py-3">{t.products.colRetail}</th>
-                <th className="px-4 py-3 text-right">
-                  {t.products.colActions}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {filteredProducts.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-4 py-8 text-center text-sm text-zinc-500"
+              {/* Variants List */}
+              <div className="divide-y divide-zinc-100">
+                {group.variants.map((v) => (
+                  <div
+                    key={v.id}
+                    className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50/60 sm:px-5"
                   >
-                    {t.products.empty}
-                  </td>
-                </tr>
-              ) : (
-                filteredProducts.map((p) => (
-                  <tr key={p.id} className="hover:bg-zinc-50/60">
-                    <td className="px-4 py-3">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
-                        {p.photoKey ? (
+                    <div className="flex min-w-0 items-center gap-3">
+                      {v.photoKey && v.photoKey !== group.coverPhotoKey && (
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
                           <img
-                            src={`/api/admin/products/photo?key=${encodeURIComponent(p.photoKey)}`}
-                            alt={p.name}
+                            src={`/api/admin/products/photo?key=${encodeURIComponent(v.photoKey)}`}
+                            alt={v.spec}
                             className="h-full w-full object-cover"
                           />
-                        ) : (
-                          <Gem className="h-4 w-4 text-zinc-300" />
-                        )}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-zinc-900">
+                          {v.spec}
+                        </p>
+                        <p className="truncate text-xs text-zinc-500">
+                          {v.supplier || "—"} ·{" "}
+                          {formatCost(v.costCents, v.costCurrency)}
+                        </p>
                       </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-zinc-900">{p.name}</p>
-                      <p className="text-xs text-zinc-500">{p.spec}</p>
-                    </td>
-                    <td className="px-4 py-3 text-zinc-600">
-                      {p.category || "—"}
-                    </td>
-                    <td className="px-4 py-3 text-zinc-600">
-                      {p.supplier || "—"}
-                    </td>
-                    <td className="px-4 py-3 font-medium text-zinc-800">
-                      {formatCost(p.costCents, p.costCurrency)}
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-zinc-900">
-                      {formatMYR(p.priceCents)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1">
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+                      <span className="text-sm font-semibold text-zinc-900">
+                        {formatMYR(v.priceCents)}
+                      </span>
+                      <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => openEditModal(p)}
-                          aria-label={`Edit ${p.name}`}
-                          className="rounded-lg p-2 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+                          onClick={() => openEditModal(v)}
+                          aria-label={`Edit ${v.name} ${v.spec}`}
+                          className="rounded-xl p-2 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(p)}
-                          aria-label={`Delete ${p.name}`}
-                          className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"
+                          onClick={() => handleDelete(v)}
+                          aria-label={`Delete ${v.name} ${v.spec}`}
+                          className="rounded-xl p-2 text-rose-600 hover:bg-rose-50"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </article>
+          ))
+        )}
       </div>
 
       {/* Compound Edit Product Modal (All Fields + 1:1 Photo Crop) */}

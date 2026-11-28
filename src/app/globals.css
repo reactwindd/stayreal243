@@ -8,5 +8,29 @@
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+/* Larger, bolder typography when Simplified Chinese is active */
+[data-locale="zh"] {
+  font-size: 16px;
+}
+
+[data-locale="zh"] .text-xs {
+  font-size: 0.84rem;
+  line-height: 1.35rem;
+}
+
+[data-locale="zh"] .text-sm {
+  font-size: 0.96rem;
+  line-height: 1.45rem;
+}
+
+[data-locale="zh"] h1,
+[data-locale="zh"] h2,
+[data-locale="zh"] h3,
+[data-locale="zh"] th,
+[data-locale="zh"] button,
+[data-locale="zh"] label > span {
+  font-weight: 700;
 }
