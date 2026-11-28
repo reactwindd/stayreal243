@@ -274,7 +274,6 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
             {t.products.title}
           </h1>
-          <p className="mt-1 text-sm text-zinc-500">{t.products.subtitle}</p>
         </div>
         <MotionButton
           type="button"

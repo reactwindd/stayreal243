@@ -50,7 +50,6 @@ export default async function AdminOverviewPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
             {t.title}
           </h1>
-          <p className="mt-1 text-sm text-zinc-500">{t.subtitle}</p>
         </div>
         <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:shrink-0">
           <Link
