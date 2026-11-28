@@ -11,6 +11,12 @@ export const ALLOWED_RECEIPT_MIMES = [
   "application/pdf",
 ] as const;
 
+export const ALLOWED_PRODUCT_IMAGE_MIMES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+] as const;
+
 export const MAX_RECEIPT_BYTES = 5 * 1024 * 1024; // 5MB
 export const MAX_PRESIGNED_EXPIRY_SECONDS = 900; // 15 minutes
 
@@ -76,6 +82,19 @@ export function validateReceiptBytes(
     );
   }
 
+  if (declaredMime === "image/webp") {
+    return (
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50
+    );
+  }
+
   return false;
 }
 
@@ -137,4 +156,42 @@ export async function getReceiptPresignedUrl(
     }),
     { expiresIn: boundedExpiry }
   );
+}
+
+export async function uploadProductPhoto(params: {
+  mimeType: string;
+  body: Uint8Array;
+}): Promise<string> {
+  if (
+    !ALLOWED_PRODUCT_IMAGE_MIMES.includes(
+      params.mimeType as (typeof ALLOWED_PRODUCT_IMAGE_MIMES)[number]
+    )
+  ) {
+    throw new Error("Unsupported image type. Use JPG, PNG, or WEBP.");
+  }
+
+  if (!validateReceiptBytes(params.body, params.mimeType)) {
+    throw new Error("Image failed size (max 5MB) or file signature check.");
+  }
+
+  const { client, bucket } = getR2Client();
+  const ext =
+    params.mimeType === "image/png"
+      ? "png"
+      : params.mimeType === "image/webp"
+        ? "webp"
+        : "jpg";
+  const key = `products/${crypto.randomUUID()}.${ext}`;
+
+  await client.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: params.body,
+      ContentType: params.mimeType,
+      ContentDisposition: "inline",
+    })
+  );
+
+  return key;
 }

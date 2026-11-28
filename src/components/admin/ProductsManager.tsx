@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Camera, Gem, Plus } from "lucide-react";
 import { upsertProductAction } from "@/app/admin/actions";
 import { COST_CURRENCIES, formatCost, formatMYR } from "@/lib/format";
+import { SquareImageCropper } from "./SquareImageCropper";
 
 interface ProductRow {
   id: string;
@@ -18,9 +20,11 @@ interface ProductRow {
   active: boolean;
   ringSizes: string[] | null;
   ringOtherSize: boolean;
+  photoKey: string | null;
 }
 
 export function ProductsManager({ products }: { products: ProductRow[] }) {
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [name, setName] = useState("");
   const [spec, setSpec] = useState("");
@@ -32,27 +36,71 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
   const [isRing, setIsRing] = useState(false);
   const [ringOtherSize, setRingOtherSize] = useState(true);
 
+  const [cropTarget, setCropTarget] = useState<{
+    file: File;
+    existingProductId?: string;
+  } | null>(null);
+  const [newProductFile, setNewProductFile] = useState<File | null>(null);
+  const [newProductPreview, setNewProductPreview] = useState<string | null>(
+    null
+  );
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+
+  async function uploadCroppedPhoto(file: File, existingProductId?: string) {
+    const fd = new FormData();
+    fd.append("file", file);
+    if (existingProductId) {
+      fd.append("productId", existingProductId);
+    }
+    const res = await fetch("/api/admin/products/photo", {
+      method: "POST",
+      body: fd,
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to upload product photo.");
+    }
+    return data.key as string;
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setPhotoError(null);
     startTransition(async () => {
-      await upsertProductAction({
-        name,
-        spec,
-        supplier,
-        category,
-        salesCategory: category,
-        costAmount,
-        costCurrency,
-        priceMYR,
-        active: true,
-        isRing,
-        ringOtherSize,
-      });
-      setName("");
-      setSpec("");
-      setSupplier("");
-      setCostAmount("0");
-      setPriceMYR("0");
+      try {
+        let photoKey: string | null | undefined = undefined;
+        if (newProductFile) {
+          photoKey = await uploadCroppedPhoto(newProductFile);
+        }
+        await upsertProductAction({
+          name,
+          spec,
+          supplier,
+          category,
+          salesCategory: category,
+          costAmount,
+          costCurrency,
+          priceMYR,
+          active: true,
+          isRing,
+          ringOtherSize,
+          photoKey,
+        });
+        setName("");
+        setSpec("");
+        setSupplier("");
+        setCostAmount("0");
+        setPriceMYR("0");
+        setNewProductFile(null);
+        if (newProductPreview) URL.revokeObjectURL(newProductPreview);
+        setNewProductPreview(null);
+        router.refresh();
+      } catch (err) {
+        setPhotoError(
+          err instanceof Error ? err.message : "Failed to save product."
+        );
+      }
     });
   }
 
@@ -65,6 +113,47 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
         <h2 className="text-sm font-semibold text-zinc-900 sm:col-span-3">
           Add Jewelry Item / Variant
         </h2>
+
+        {/* 1:1 Photo Picker */}
+        <div className="flex items-center gap-4 sm:col-span-3">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
+            {newProductPreview ? (
+              <img
+                src={newProductPreview}
+                alt="1:1 product preview"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <Gem className="h-6 w-6 text-zinc-300" />
+            )}
+          </div>
+          <div>
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
+              <Camera className="h-3.5 w-3.5" />
+              {newProductPreview ? "Change 1:1 Photo" : "Upload & Crop 1:1 Photo"}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) setCropTarget({ file });
+                }}
+              />
+            </label>
+            <p className="mt-1 text-[11px] text-zinc-500">
+              Forced 1:1 square crop (800×800 JPEG, max 5MB).
+            </p>
+          </div>
+        </div>
+
+        {photoError && (
+          <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 sm:col-span-3">
+            {photoError}
+          </p>
+        )}
+
         <input
           required
           placeholder="Product Name (e.g. Moissanite Halo Ring)"
@@ -161,6 +250,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
           <table className="w-full text-left text-sm">
             <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500">
               <tr>
+                <th className="px-4 py-3">Photo (1:1)</th>
                 <th className="px-4 py-3">Product & Variant</th>
                 <th className="px-4 py-3">Category</th>
                 <th className="px-4 py-3">Supplier</th>
@@ -172,7 +262,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
               {products.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={6}
                     className="px-4 py-8 text-center text-sm text-zinc-500"
                   >
                     No products yet. Add one above or import your legacy JSON
@@ -182,6 +272,40 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
               ) : (
                 products.map((p) => (
                   <tr key={p.id}>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
+                          {p.photoKey ? (
+                            <img
+                              src={`/api/admin/products/photo?key=${encodeURIComponent(p.photoKey)}`}
+                              alt={p.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <Gem className="h-4 w-4 text-zinc-300" />
+                          )}
+                        </div>
+                        <label className="cursor-pointer rounded-lg border border-zinc-200 px-2 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-50">
+                          {uploadingId === p.id
+                            ? "..."
+                            : p.photoKey
+                              ? "Edit"
+                              : "Add"}
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = "";
+                              if (file) {
+                                setCropTarget({ file, existingProductId: p.id });
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </td>
                     <td className="px-4 py-3">
                       <p className="font-semibold text-zinc-900">{p.name}</p>
                       <p className="text-xs text-zinc-500">{p.spec}</p>
@@ -205,6 +329,39 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
           </table>
         </div>
       </div>
+
+      {cropTarget && (
+        <SquareImageCropper
+          file={cropTarget.file}
+          onCancel={() => setCropTarget(null)}
+          onCropped={async (croppedFile, previewUrl) => {
+            const targetId = cropTarget.existingProductId;
+            setCropTarget(null);
+            setPhotoError(null);
+
+            if (targetId) {
+              setUploadingId(targetId);
+              try {
+                await uploadCroppedPhoto(croppedFile, targetId);
+                URL.revokeObjectURL(previewUrl);
+                router.refresh();
+              } catch (err) {
+                setPhotoError(
+                  err instanceof Error
+                    ? err.message
+                    : "Failed to upload cropped photo."
+                );
+              } finally {
+                setUploadingId(null);
+              }
+            } else {
+              if (newProductPreview) URL.revokeObjectURL(newProductPreview);
+              setNewProductFile(croppedFile);
+              setNewProductPreview(previewUrl);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

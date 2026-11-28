@@ -157,6 +157,7 @@ export async function upsertProductAction(input: {
   isRing: boolean;
   ringOtherSize: boolean;
   productNotes?: string;
+  photoKey?: string | null;
 }) {
   await requireAdmin();
   const parsed = z
@@ -174,6 +175,7 @@ export async function upsertProductAction(input: {
       isRing: z.boolean(),
       ringOtherSize: z.boolean(),
       productNotes: z.string().max(1200).optional(),
+      photoKey: z.string().max(255).nullable().optional(),
     })
     .parse(input);
 
@@ -192,6 +194,7 @@ export async function upsertProductAction(input: {
     ringSizes: parsed.isRing ? RING_SIZES : null,
     ringOtherSize: parsed.ringOtherSize,
     productNotes: parsed.productNotes?.trim() ?? "",
+    ...(parsed.photoKey !== undefined ? { photoKey: parsed.photoKey } : {}),
     updatedAt: now,
   };
 
