@@ -1,9 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { motion } from "motion/react";
 import { Search } from "lucide-react";
 import { formatMYR, ORDER_STATUS_META } from "@/lib/format";
+import { hapticTap } from "@/lib/haptics";
 import { useLocale } from "./LocaleProvider";
+import { MotionButton } from "./MotionButton";
 import {
   AdminOrderRecord,
   OrderInspectionDrawer,
@@ -75,18 +78,22 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
         <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {(["ALL", "PENDING", "APPROVED", "SHIPPED", "REJECTED"] as const).map(
             (key) => (
-              <button
+              <motion.button
                 key={key}
                 type="button"
-                onClick={() => setStatusFilter(key)}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => {
+                  hapticTap();
+                  setStatusFilter(key);
+                }}
                 className={`shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-medium transition ${
                   statusFilter === key
-                    ? "bg-zinc-900 text-white"
+                    ? "bg-zinc-900 text-white shadow-xs"
                     : "border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
                 }`}
               >
                 {key === "ALL" ? t.orders.allOrders : t.status[key]}
-              </button>
+              </motion.button>
             )
           )}
         </div>
@@ -142,13 +149,14 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                   </div>
                 </div>
 
-                <button
+                <MotionButton
                   type="button"
+                  variant="primary"
                   onClick={() => setSelectedOrder(order)}
-                  className="w-full rounded-xl bg-zinc-900 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800"
+                  className="w-full rounded-xl py-2.5 text-sm font-medium"
                 >
                   {t.orders.inspect}
-                </button>
+                </MotionButton>
               </article>
             );
           })
@@ -223,13 +231,14 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                         </span>
                       </td>
                       <td className="px-4 py-3.5 text-right">
-                        <button
+                        <MotionButton
                           type="button"
+                          variant="primary"
                           onClick={() => setSelectedOrder(order)}
-                          className="whitespace-nowrap rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-zinc-800"
+                          className="rounded-lg px-3 py-1.5 text-xs font-medium"
                         >
                           {t.orders.inspect}
-                        </button>
+                        </MotionButton>
                       </td>
                     </tr>
                   );

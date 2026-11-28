@@ -4,8 +4,11 @@ import { useState, useTransition } from "react";
 import { ChevronDown, Gem, Plus, X } from "lucide-react";
 import { createManualOrderAction } from "@/app/admin/actions";
 import { formatMYR, RING_SIZES } from "@/lib/format";
+import { hapticError, hapticSuccess } from "@/lib/haptics";
 import type { CustomerRow } from "./CustomersManager";
+import { FloatingSheet } from "./FloatingSheet";
 import { useLocale } from "./LocaleProvider";
+import { MotionButton } from "./MotionButton";
 import {
   ProductPickerModal,
   type PickerProductOption,
@@ -77,6 +80,7 @@ export function ManualOrderForm({
           customFeeMYR,
         });
         setMessage(`Created order ${res.code}`);
+        hapticSuccess();
         setCustomerId("");
         setCustomerName("");
         setIg("");
@@ -88,6 +92,7 @@ export function ManualOrderForm({
         setCustomFeeMYR("0");
         setOpen(false);
       } catch (err) {
+        hapticError();
         setMessage(err instanceof Error ? err.message : "Failed to create order");
       }
     });
@@ -102,30 +107,30 @@ export function ManualOrderForm({
           </h1>
           <p className="mt-1 text-sm text-zinc-500">{t.orders.subtitle}</p>
         </div>
-        <button
+        <MotionButton
           type="button"
+          variant="primary"
           onClick={() => setOpen((v) => !v)}
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-900 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800"
+          className="shrink-0 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
         >
           <Plus className="h-4 w-4 shrink-0" />
           {open ? t.orders.closeForm : t.orders.newManualOrder}
-        </button>
+        </MotionButton>
       </div>
 
       {message && (
         <p className="text-sm font-medium text-emerald-700">{message}</p>
       )}
 
-      {open && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-4">
-          <div
-            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[1px]"
-            onClick={() => setOpen(false)}
-          />
-          <form
-            onSubmit={handleSubmit}
-            className="relative z-10 max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-zinc-200 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
-          >
+      <FloatingSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        maxWidthClass="max-w-2xl"
+      >
+        <form
+          onSubmit={handleSubmit}
+          className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl border border-zinc-200 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
+        >
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-semibold text-zinc-900">
                 {t.orders.newManualOrder}
@@ -386,25 +391,28 @@ export function ManualOrderForm({
               </label>
 
               <div className="flex justify-end gap-2 sm:col-span-2">
-                <button
+                <MotionButton
                   type="button"
+                  variant="secondary"
                   onClick={() => setOpen(false)}
-                  className="rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                  className="rounded-xl px-4 py-2.5 text-sm font-medium"
                 >
                   {t.products.cancel}
-                </button>
-                <button
+                </MotionButton>
+                <MotionButton
                   type="submit"
-                  disabled={isPending || products.length === 0}
-                  className="rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                  variant="primary"
+                  haptic="none"
+                  loading={isPending}
+                  disabled={products.length === 0}
+                  className="rounded-xl px-5 py-2.5 text-sm font-semibold"
                 >
                   {isPending ? t.orders.creating : t.orders.createOrderBtn}
-                </button>
+                </MotionButton>
               </div>
             </div>
-          </form>
-        </div>
-      )}
+        </form>
+      </FloatingSheet>
 
       {pickerOpen && (
         <ProductPickerModal

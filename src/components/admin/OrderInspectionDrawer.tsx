@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   CheckCircle2,
   ExternalLink,
@@ -20,7 +21,9 @@ import {
   formatMYR,
   ORDER_STATUS_META,
 } from "@/lib/format";
+import { hapticError, hapticSuccess, hapticWarning } from "@/lib/haptics";
 import { useLocale } from "./LocaleProvider";
+import { MotionButton } from "./MotionButton";
 
 export interface AdminOrderRecord {
   id: string;
@@ -70,6 +73,7 @@ export function OrderInspectionDrawer({
 }) {
   const { t } = useLocale();
   const [isPending, startTransition] = useTransition();
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [tracking, setTracking] = useState("");
@@ -80,6 +84,7 @@ export function OrderInspectionDrawer({
     if (!order) return;
     setTracking(order.tracking ?? "");
     setReviewNote("");
+    setPendingAction(null);
     setReceiptUrl(null);
     setReceiptError(null);
 
@@ -97,10 +102,6 @@ export function OrderInspectionDrawer({
         });
     }
   }, [order]);
-
-  if (!order) return null;
-
-  const statusMeta = ORDER_STATUS_META[order.status];
 
   async function handleReceiptUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -120,8 +121,12 @@ export function OrderInspectionDrawer({
 
       const signed = await fetch(`/api/admin/receipts/${order.id}`);
       const signedData = await signed.json();
-      if (signed.ok) setReceiptUrl(signedData.url);
+      if (signed.ok) {
+        setReceiptUrl(signedData.url);
+        hapticSuccess();
+      }
     } catch (err) {
+      hapticError();
       setReceiptError(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setUploading(false);
@@ -132,37 +137,69 @@ export function OrderInspectionDrawer({
     nextStatus: "APPROVED" | "REJECTED" | "SHIPPED" | "CANCELLED"
   ) {
     if (!order) return;
+    setPendingAction(nextStatus);
     startTransition(async () => {
-      await reviewOrderStatusAction({
-        orderId: order.id,
-        nextStatus,
-        note: reviewNote,
-        tracking,
-      });
-      onClose();
+      try {
+        await reviewOrderStatusAction({
+          orderId: order.id,
+          nextStatus,
+          note: reviewNote,
+          tracking,
+        });
+        if (nextStatus === "APPROVED" || nextStatus === "SHIPPED") {
+          hapticSuccess();
+        } else {
+          hapticWarning();
+        }
+        onClose();
+      } catch {
+        hapticError();
+      } finally {
+        setPendingAction(null);
+      }
     });
   }
 
   function handleDelete() {
     if (!order) return;
+    setPendingAction("DELETE");
     startTransition(async () => {
-      await softDeleteOrderAction(order.id);
-      onClose();
+      try {
+        await softDeleteOrderAction(order.id);
+        hapticWarning();
+        onClose();
+      } catch {
+        hapticError();
+      } finally {
+        setPendingAction(null);
+      }
     });
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div
-        className="fixed inset-0 bg-zinc-950/45 backdrop-blur-[1px]"
-        onClick={onClose}
-      />
+  const statusMeta = order ? ORDER_STATUS_META[order.status] : null;
 
-      <section
-        role="dialog"
-        aria-label={`Inspect order ${order.code}`}
-        className="relative z-10 flex h-full w-full max-w-4xl flex-col bg-white shadow-2xl"
-      >
+  return (
+    <AnimatePresence>
+      {order && statusMeta && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 bg-zinc-950/45 backdrop-blur-[1px]"
+            onClick={onClose}
+          />
+
+          <motion.section
+            initial={{ x: "100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "100%" }}
+            transition={{ type: "spring", stiffness: 380, damping: 36 }}
+            role="dialog"
+            aria-label={`Inspect order ${order.code}`}
+            className="relative z-10 flex h-full w-full max-w-4xl flex-col bg-white shadow-2xl"
+          >
         {/* Header */}
         <header className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
           <div>
@@ -378,57 +415,82 @@ export function OrderInspectionDrawer({
         {/* Footer Actions — Fitts's Law: Uniform primary buttons separated from destructive actions */}
         <footer className="flex flex-col gap-3 border-t border-zinc-200 bg-zinc-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
-            <button
+            <MotionButton
               type="button"
+              variant="emerald"
+              haptic="none"
               disabled={isPending}
+              loading={isPending && pendingAction === "APPROVED"}
               onClick={() => handleStatus("APPROVED")}
-              className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
+              className="rounded-xl px-4 py-2.5 text-sm font-semibold"
             >
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              {!(isPending && pendingAction === "APPROVED") && (
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+              )}
               {t.drawer.approvePayment}
-            </button>
-            <button
+            </MotionButton>
+            <MotionButton
               type="button"
+              variant="amber"
+              haptic="none"
               disabled={isPending}
+              loading={isPending && pendingAction === "REJECTED"}
               onClick={() => handleStatus("REJECTED")}
-              className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-50"
+              className="rounded-xl px-4 py-2.5 text-sm font-semibold"
             >
-              <XCircle className="h-4 w-4 shrink-0" />
+              {!(isPending && pendingAction === "REJECTED") && (
+                <XCircle className="h-4 w-4 shrink-0" />
+              )}
               {t.drawer.rejectReceipt}
-            </button>
-            <button
+            </MotionButton>
+            <MotionButton
               type="button"
+              variant="primary"
+              haptic="none"
               disabled={isPending}
+              loading={isPending && pendingAction === "SHIPPED"}
               onClick={() => handleStatus("SHIPPED")}
-              className="col-span-2 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50 sm:col-span-1"
+              className="col-span-2 rounded-xl px-4 py-2.5 text-sm font-semibold sm:col-span-1"
             >
-              <Truck className="h-4 w-4 shrink-0" />
+              {!(isPending && pendingAction === "SHIPPED") && (
+                <Truck className="h-4 w-4 shrink-0" />
+              )}
               {t.drawer.markShipped}
-            </button>
+            </MotionButton>
           </div>
 
           {/* Physically separated destructive zone */}
           <div className="flex items-center justify-end gap-2 border-t border-zinc-200 pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
-            <button
+            <MotionButton
               type="button"
+              variant="secondary"
+              haptic="none"
               disabled={isPending}
+              loading={isPending && pendingAction === "CANCELLED"}
               onClick={() => handleStatus("CANCELLED")}
-              className="whitespace-nowrap rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-100 disabled:opacity-50"
+              className="rounded-lg px-3 py-2 text-xs font-medium"
             >
               {t.drawer.cancelOrder}
-            </button>
-            <button
+            </MotionButton>
+            <MotionButton
               type="button"
+              variant="danger"
+              haptic="none"
               disabled={isPending}
+              loading={isPending && pendingAction === "DELETE"}
               onClick={handleDelete}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+              className="rounded-lg px-3 py-2 text-xs font-medium"
             >
-              <Trash2 className="h-3.5 w-3.5 shrink-0" />
+              {!(isPending && pendingAction === "DELETE") && (
+                <Trash2 className="h-3.5 w-3.5 shrink-0" />
+              )}
               {t.drawer.deleteOrder}
-            </button>
+            </MotionButton>
           </div>
         </footer>
-      </section>
-    </div>
+          </motion.section>
+        </div>
+      )}
+    </AnimatePresence>
   );
 }

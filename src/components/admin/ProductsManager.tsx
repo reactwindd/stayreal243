@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { Camera, Gem, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { deleteProductAction, upsertProductAction } from "@/app/admin/actions";
 import { COST_CURRENCIES, formatCost, formatMYR } from "@/lib/format";
+import { hapticError, hapticSuccess, hapticWarning } from "@/lib/haptics";
+import { FloatingSheet } from "./FloatingSheet";
 import { useLocale } from "./LocaleProvider";
+import { MotionButton } from "./MotionButton";
 import { SquareImageCropper } from "./SquareImageCropper";
 
 interface ProductRow {
@@ -202,8 +205,10 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
         if (newProductPreview) URL.revokeObjectURL(newProductPreview);
         setNewProductPreview(null);
         setAddOpen(false);
+        hapticSuccess();
         router.refresh();
       } catch (err) {
+        hapticError();
         setPhotoError(
           err instanceof Error ? err.message : "Failed to save product."
         );
@@ -239,8 +244,10 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
         setEditing(null);
         if (editPreview) URL.revokeObjectURL(editPreview);
         setEditPreview(null);
+        hapticSuccess();
         router.refresh();
       } catch (err) {
+        hapticError();
         setPhotoError(
           err instanceof Error ? err.message : "Failed to update product."
         );
@@ -254,6 +261,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
     }
     startTransition(async () => {
       await deleteProductAction(p.id);
+      hapticWarning();
       router.refresh();
     });
   }
@@ -268,27 +276,27 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
           </h1>
           <p className="mt-1 text-sm text-zinc-500">{t.products.subtitle}</p>
         </div>
-        <button
+        <MotionButton
           type="button"
+          variant="primary"
           onClick={() => setAddOpen((v) => !v)}
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-900 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800"
+          className="shrink-0 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
         >
           <Plus className="h-4 w-4 shrink-0" />
           {addOpen ? t.orders.closeForm : t.products.addBtn}
-        </button>
+        </MotionButton>
       </div>
 
       {/* Floating Add Product Modal / Bottom-Sheet */}
-      {addOpen && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-4">
-          <div
-            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[1px]"
-            onClick={() => setAddOpen(false)}
-          />
-          <form
-            onSubmit={handleCreate}
-            className="relative z-10 max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-zinc-200 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
-          >
+      <FloatingSheet
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        maxWidthClass="max-w-2xl"
+      >
+        <form
+          onSubmit={handleCreate}
+          className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl border border-zinc-200 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
+        >
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-base font-semibold text-zinc-900">
                 {t.products.addTitle}
@@ -452,26 +460,28 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
         </div>
 
               <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
-                <button
+                <MotionButton
                   type="button"
+                  variant="secondary"
                   onClick={() => setAddOpen(false)}
-                  className="rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                  className="rounded-xl px-4 py-2.5 text-sm font-medium"
                 >
                   {t.products.cancel}
-                </button>
-                <button
+                </MotionButton>
+                <MotionButton
                   type="submit"
-                  disabled={isPending}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                  variant="primary"
+                  haptic="none"
+                  loading={isPending}
+                  className="rounded-xl px-5 py-2.5 text-sm font-semibold"
                 >
-                  <Plus className="h-4 w-4" />
+                  {!isPending && <Plus className="h-4 w-4" />}
                   {isPending ? t.products.saving : t.products.addBtn}
-                </button>
+                </MotionButton>
               </div>
             </div>
-          </form>
-        </div>
-      )}
+        </form>
+      </FloatingSheet>
 
       {/* Top Search & Workflow Filters */}
       <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm sm:grid-cols-3 sm:p-4">

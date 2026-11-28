@@ -7,7 +7,10 @@ import {
   deleteCustomerAction,
   upsertCustomerAction,
 } from "@/app/admin/actions";
+import { hapticSuccess, hapticWarning } from "@/lib/haptics";
+import { FloatingSheet } from "./FloatingSheet";
 import { useLocale } from "./LocaleProvider";
+import { MotionButton } from "./MotionButton";
 
 export interface CustomerRow {
   id: string;
@@ -78,6 +81,7 @@ export function CustomersManager({
         address,
         notes,
       });
+      hapticSuccess();
       setModalOpen(false);
       router.refresh();
     });
@@ -87,6 +91,7 @@ export function CustomersManager({
     if (!window.confirm(`${t.customers.deleteConfirm}\n${c.name}`)) return;
     startTransition(async () => {
       await deleteCustomerAction(c.id);
+      hapticWarning();
       router.refresh();
     });
   }
@@ -101,14 +106,15 @@ export function CustomersManager({
           </h1>
           <p className="mt-1 text-sm text-zinc-500">{t.customers.subtitle}</p>
         </div>
-        <button
+        <MotionButton
           type="button"
+          variant="primary"
           onClick={openCreate}
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-900 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800"
+          className="shrink-0 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
         >
           <Plus className="h-4 w-4 shrink-0" />
           {t.customers.addBtn}
-        </button>
+        </MotionButton>
       </div>
 
       {/* Top Search Bar */}
@@ -183,16 +189,11 @@ export function CustomersManager({
       )}
 
       {/* Floating Add / Edit Customer Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center sm:p-4">
-          <div
-            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[1px]"
-            onClick={() => setModalOpen(false)}
-          />
-          <form
-            onSubmit={handleSave}
-            className="relative z-10 max-h-[92vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-t-2xl border border-zinc-200 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
-          >
+      <FloatingSheet open={modalOpen} onClose={() => setModalOpen(false)}>
+        <form
+          onSubmit={handleSave}
+          className="max-h-[92vh] w-full space-y-4 overflow-y-auto rounded-t-2xl border border-zinc-200 bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
+        >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-zinc-900">
                 {editingId ? t.customers.editTitle : t.customers.addBtn}
@@ -267,28 +268,30 @@ export function CustomersManager({
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
-              <button
+              <MotionButton
                 type="button"
+                variant="secondary"
                 onClick={() => setModalOpen(false)}
-                className="rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                className="rounded-xl px-4 py-2.5 text-sm font-medium"
               >
                 {t.products.cancel}
-              </button>
-              <button
+              </MotionButton>
+              <MotionButton
                 type="submit"
-                disabled={isPending}
-                className="rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                variant="primary"
+                haptic="none"
+                loading={isPending}
+                className="rounded-xl px-5 py-2.5 text-sm font-semibold"
               >
                 {isPending
                   ? t.products.saving
                   : editingId
                     ? t.customers.saveChanges
                     : t.customers.addBtn}
-              </button>
+              </MotionButton>
             </div>
-          </form>
-        </div>
-      )}
+        </form>
+      </FloatingSheet>
     </div>
   );
 }

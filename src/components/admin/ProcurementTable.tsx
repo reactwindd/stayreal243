@@ -4,8 +4,10 @@ import { useMemo, useState, useTransition } from "react";
 import { Check, Factory, Search } from "lucide-react";
 import { updateProcurementBoughtAction } from "@/app/admin/actions";
 import { COST_CURRENCIES, formatCost } from "@/lib/format";
+import { hapticSuccess, hapticTap } from "@/lib/haptics";
 import type { ProcurementGroup } from "@/lib/admin-queries";
 import { useLocale } from "./LocaleProvider";
+import { MotionButton } from "./MotionButton";
 
 export function ProcurementTable({
   groups,
@@ -32,6 +34,7 @@ export function ProcurementTable({
   function markLineOrdered(lineId: string, qty: number) {
     startTransition(async () => {
       await updateProcurementBoughtAction({ lineId, bought: qty });
+      hapticSuccess();
     });
   }
 
@@ -45,6 +48,7 @@ export function ProcurementTable({
           });
         }
       }
+      hapticSuccess();
     });
   }
 
@@ -77,19 +81,19 @@ export function ProcurementTable({
           ))}
         </select>
 
-        <button
+        <MotionButton
           type="button"
-          onClick={() => setOnlyRemaining((v) => !v)}
-          className={`rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-            onlyRemaining
-              ? "bg-zinc-900 text-white"
-              : "border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
-          }`}
+          variant={onlyRemaining ? "primary" : "secondary"}
+          onClick={() => {
+            hapticTap();
+            setOnlyRemaining((v) => !v);
+          }}
+          className="rounded-xl px-3 py-2.5 text-sm font-medium"
         >
           {onlyRemaining
             ? t.procurement.onlyRemaining
             : t.procurement.showAllItems}
-        </button>
+        </MotionButton>
       </div>
 
       {filtered.length === 0 ? (

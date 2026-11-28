@@ -3,6 +3,8 @@
 import { createContext, useContext, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LOCALE_COOKIE, MESSAGES, type Locale } from "@/lib/i18n";
+import { hapticTap } from "@/lib/haptics";
+import { AdminMotionProvider } from "./MotionPrimitives";
 
 interface LocaleContextValue {
   locale: Locale;
@@ -27,21 +29,24 @@ export function LocaleProvider({
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
 
   function setLocale(next: Locale) {
+    hapticTap();
     setLocaleState(next);
     document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
     router.refresh();
   }
 
   return (
-    <LocaleContext.Provider
-      value={{
-        locale,
-        setLocale,
-        t: MESSAGES[locale],
-      }}
-    >
-      {children}
-    </LocaleContext.Provider>
+    <AdminMotionProvider>
+      <LocaleContext.Provider
+        value={{
+          locale,
+          setLocale,
+          t: MESSAGES[locale],
+        }}
+      >
+        {children}
+      </LocaleContext.Provider>
+    </AdminMotionProvider>
   );
 }
 

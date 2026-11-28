@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   Factory,
   FolderTree,
@@ -14,6 +15,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { hapticTap } from "@/lib/haptics";
 import { LanguageToggle, useLocale } from "./LocaleProvider";
 
 export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
@@ -62,7 +64,10 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  hapticTap();
+                  setOpen(false);
+                }}
                 className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                   active
                     ? "bg-zinc-900 text-white"
@@ -95,15 +100,19 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
       {/* Mobile top bar (Menu button on the left) */}
       <div className="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-3 lg:hidden">
         <div className="flex items-center gap-2.5">
-          <button
+          <motion.button
             type="button"
-            onClick={() => setOpen(true)}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => {
+              hapticTap();
+              setOpen(true);
+            }}
             className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-zinc-200 px-2.5 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
             aria-label={t.menu}
           >
             <Menu className="h-4 w-4" />
             <span>{t.menu}</span>
-          </button>
+          </motion.button>
           <span className="text-base font-semibold text-zinc-900">
             stayreal243
           </span>
@@ -111,18 +120,30 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
         <LanguageToggle />
       </div>
 
-      {/* Mobile slide-over */}
-      {open && (
-        <div className="fixed inset-0 z-40 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-zinc-950/40"
-            onClick={() => setOpen(false)}
-          />
-          <aside className="relative z-50 w-72 bg-white shadow-xl">
-            {navContent}
-          </aside>
-        </div>
-      )}
+      {/* Mobile slide-over (left-aligned with smooth AnimatePresence) */}
+      <AnimatePresence>
+        {open && (
+          <div className="fixed inset-0 z-40 flex lg:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="fixed inset-0 bg-zinc-950/40 backdrop-blur-[1px]"
+              onClick={() => setOpen(false)}
+            />
+            <motion.aside
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ type: "spring", stiffness: 380, damping: 34 }}
+              className="relative z-50 w-72 bg-white shadow-xl"
+            >
+              {navContent}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Desktop persistent left sidebar (Jakob's Law) */}
       <aside className="hidden w-64 shrink-0 border-r border-zinc-200 bg-white lg:block">

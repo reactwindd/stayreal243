@@ -7,7 +7,9 @@ import {
   importLegacyRecordsBatchAction,
   updateStoreSettingsAction,
 } from "@/app/admin/actions";
+import { hapticError, hapticSuccess } from "@/lib/haptics";
 import { useLocale } from "./LocaleProvider";
+import { MotionButton } from "./MotionButton";
 
 interface SettingsData {
   brandName: string;
@@ -77,21 +79,30 @@ export function SettingsAndBackup({
       "All orders are made-to-order / just-in-time from our partner factories and are strictly non-refundable once payment is verified."
   );
   const [settingsMsg, setSettingsMsg] = useState<string | null>(null);
+  const [savedRecent, setSavedRecent] = useState(false);
   const [importMsg, setImportMsg] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
 
   function handleSaveSettings(e: React.FormEvent) {
     e.preventDefault();
     setSettingsMsg(null);
+    setSavedRecent(false);
     startTransition(async () => {
-      await updateStoreSettingsAction({
-        brandName,
-        bankName,
-        bankAccountNo,
-        bankAccountHolder,
-        refundPolicyText,
-      });
-      setSettingsMsg("Settings saved.");
+      try {
+        await updateStoreSettingsAction({
+          brandName,
+          bankName,
+          bankAccountNo,
+          bankAccountHolder,
+          refundPolicyText,
+        });
+        hapticSuccess();
+        setSettingsMsg(t.settings.saved);
+        setSavedRecent(true);
+        setTimeout(() => setSavedRecent(false), 2000);
+      } catch {
+        hapticError();
+      }
     });
   }
 
@@ -351,14 +362,21 @@ export function SettingsAndBackup({
           ) : (
             <span />
           )}
-          <button
+          <MotionButton
             type="submit"
-            disabled={isPending}
-            className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+            variant="primary"
+            haptic="none"
+            loading={isPending}
+            success={savedRecent}
+            className="rounded-xl px-4 py-2.5 text-sm font-semibold"
           >
-            <Save className="h-4 w-4" />
-            {isPending ? t.settings.saving : t.settings.saveBtn}
-          </button>
+            {!isPending && !savedRecent && <Save className="h-4 w-4" />}
+            {isPending
+              ? t.settings.saving
+              : savedRecent
+                ? t.settings.saved
+                : t.settings.saveBtn}
+          </MotionButton>
         </div>
       </form>
 
