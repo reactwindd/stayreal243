@@ -70,21 +70,31 @@ export function CategoriesManager({
     <div className="space-y-6">
       <form
         onSubmit={handleSubmit}
-        className="grid grid-cols-1 gap-3.5 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:grid-cols-3 sm:p-5"
+        className="grid grid-cols-1 items-end gap-3.5 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:grid-cols-3 sm:p-5"
       >
-        <input
-          required
-          placeholder="Category Name (e.g. Rings, Bracelets)"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-        />
-        <input
-          placeholder="Description (Optional)"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-        />
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-zinc-700">
+            {t.categories.nameLabel}
+          </span>
+          <input
+            required
+            placeholder={t.categories.namePlaceholder}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-zinc-700">
+            {t.categories.descLabel}
+          </span>
+          <input
+            placeholder={t.categories.descPlaceholder}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+          />
+        </label>
         <button
           type="submit"
           disabled={isPending}
@@ -156,19 +166,29 @@ export function CategoriesManager({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <input
-              required
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-              placeholder="Category Name"
-              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-            />
-            <input
-              value={editDescription}
-              onChange={(e) => setEditDescription(e.target.value)}
-              placeholder="Description (Optional)"
-              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-            />
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-zinc-700">
+                {t.categories.nameLabel}
+              </span>
+              <input
+                required
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder={t.categories.namePlaceholder}
+                className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-zinc-700">
+                {t.categories.descLabel}
+              </span>
+              <input
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                placeholder={t.categories.descPlaceholder}
+                className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+              />
+            </label>
             <div className="flex justify-end gap-2">
               <button
                 type="button"

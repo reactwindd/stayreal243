@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Plus } from "lucide-react";
 import { createManualOrderAction } from "@/app/admin/actions";
 import { formatMYR, RING_SIZES } from "@/lib/format";
+import { useLocale } from "./LocaleProvider";
 
 interface ProductOption {
   id: string;
@@ -15,6 +16,7 @@ interface ProductOption {
 }
 
 export function ManualOrderForm({ products }: { products: ProductOption[] }) {
+  const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
@@ -80,85 +82,88 @@ export function ManualOrderForm({ products }: { products: ProductOption[] }) {
           className="ml-auto inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800"
         >
           <Plus className="h-4 w-4" />
-          {open ? "Close Form" : "New Manual Order"}
+          {open ? t.orders.closeForm : t.orders.newManualOrder}
         </button>
       </div>
 
       {open && (
         <form
           onSubmit={handleSubmit}
-          className="grid grid-cols-1 gap-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:grid-cols-2"
+          className="grid grid-cols-1 gap-4 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:grid-cols-2 sm:p-5"
         >
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-zinc-700">
-              Customer Name *
+              {t.manualOrder.customerNameLabel}
             </span>
             <input
               required
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
-              className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+              placeholder={t.manualOrder.customerNamePlaceholder}
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
             />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-zinc-700">
-              Instagram Handle
+              {t.manualOrder.igLabel}
             </span>
             <input
               value={ig}
               onChange={(e) => setIg(e.target.value)}
-              placeholder="@handle"
-              className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+              placeholder={t.manualOrder.igPlaceholder}
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
             />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-zinc-700">
-              Phone
+              {t.manualOrder.phoneLabel}
             </span>
             <input
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+              placeholder={t.manualOrder.phonePlaceholder}
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
             />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-zinc-700">
-              Malaysia Shipping Region
+              {t.manualOrder.regionLabel}
             </span>
             <select
               value={shippingRegion}
               onChange={(e) =>
                 setShippingRegion(e.target.value as "WEST_MY" | "EAST_MY")
               }
-              className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm"
             >
-              <option value="WEST_MY">West Malaysia (Free Shipping)</option>
-              <option value="EAST_MY">East Malaysia (+RM 7.00)</option>
+              <option value="WEST_MY">{t.manualOrder.westMy}</option>
+              <option value="EAST_MY">{t.manualOrder.eastMy}</option>
             </select>
           </label>
           <label className="block sm:col-span-2">
             <span className="mb-1 block text-xs font-medium text-zinc-700">
-              Shipping Address
+              {t.manualOrder.addressLabel}
             </span>
             <input
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+              placeholder={t.manualOrder.addressPlaceholder}
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
             />
           </label>
 
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-zinc-700">
-              Product / Variant *
+              {t.manualOrder.productLabel}
             </span>
             <select
               required
               value={productId}
               onChange={(e) => setProductId(e.target.value)}
-              className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm"
             >
               {products.length === 0 ? (
-                <option value="">Add a product first</option>
+                <option value="">{t.manualOrder.addProductFirst}</option>
               ) : (
                 products.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -172,7 +177,7 @@ export function ManualOrderForm({ products }: { products: ProductOption[] }) {
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-zinc-700">
-                Quantity *
+                {t.manualOrder.qtyLabel}
               </span>
               <input
                 type="number"
@@ -180,18 +185,18 @@ export function ManualOrderForm({ products }: { products: ProductOption[] }) {
                 max={9999}
                 value={qty}
                 onChange={(e) => setQty(Number(e.target.value))}
-                className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
               />
             </label>
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-zinc-700">
-                Batch
+                {t.manualOrder.batchLabel}
               </span>
               <input
                 value={batch}
                 onChange={(e) => setBatch(e.target.value)}
-                placeholder="e.g. 2026-11B"
-                className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+                placeholder={t.manualOrder.batchPlaceholder}
+                className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
               />
             </label>
           </div>
@@ -200,38 +205,38 @@ export function ManualOrderForm({ products }: { products: ProductOption[] }) {
             <div className="grid grid-cols-2 gap-3 sm:col-span-2">
               <label className="block">
                 <span className="mb-1 block text-xs font-medium text-zinc-700">
-                  Ring Size
+                  {t.manualOrder.ringSizeLabel}
                 </span>
                 <select
                   value={ringSize}
                   onChange={(e) => setRingSize(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm"
                 >
-                  <option value="">Select size</option>
+                  <option value="">{t.manualOrder.selectSize}</option>
                   {(selectedProduct.ringSizes.length
                     ? selectedProduct.ringSizes
                     : RING_SIZES
                   ).map((s) => (
                     <option key={s} value={s}>
-                      Size {s}
+                      {s}
                     </option>
                   ))}
                   {selectedProduct.ringOtherSize && (
-                    <option value="other">Other / Custom Size</option>
+                    <option value="other">{t.manualOrder.otherSize}</option>
                   )}
                 </select>
               </label>
               {ringSize === "other" && (
                 <label className="block">
                   <span className="mb-1 block text-xs font-medium text-zinc-700">
-                    Custom Size Detail
+                    {t.manualOrder.customSizeLabel}
                   </span>
                   <input
                     required
                     value={customSize}
                     onChange={(e) => setCustomSize(e.target.value)}
-                    placeholder="e.g. Size 9"
-                    className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+                    placeholder={t.manualOrder.customSizePlaceholder}
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
                   />
                 </label>
               )}
@@ -240,7 +245,7 @@ export function ManualOrderForm({ products }: { products: ProductOption[] }) {
 
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-zinc-700">
-              Discount (MYR)
+              {t.manualOrder.discountLabel}
             </span>
             <input
               type="number"
@@ -248,27 +253,28 @@ export function ManualOrderForm({ products }: { products: ProductOption[] }) {
               step="0.01"
               value={discountMYR}
               onChange={(e) => setDiscountMYR(e.target.value)}
-              className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
             />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-zinc-700">
-              Order Notes
+              {t.manualOrder.notesLabel}
             </span>
             <input
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+              placeholder={t.manualOrder.notesPlaceholder}
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
             />
           </label>
 
-          <div className="sm:col-span-2 flex justify-end">
+          <div className="flex justify-end sm:col-span-2">
             <button
               type="submit"
               disabled={isPending || products.length === 0}
-              className="rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+              className="w-full rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50 sm:w-auto"
             >
-              {isPending ? "Creating..." : "Create Order (Pending)"}
+              {isPending ? t.orders.creating : t.orders.createOrderBtn}
             </button>
           </div>
         </form>

@@ -235,63 +235,93 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
           </p>
         )}
 
-        <input
-          required
-          placeholder="Product Name (e.g. Moissanite Halo Ring)"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-        />
-        <input
-          required
-          placeholder="Variant / Spec (e.g. 925 Silver)"
-          value={spec}
-          onChange={(e) => setSpec(e.target.value)}
-          className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-        />
-        <input
-          placeholder="Factory / Supplier (China / Korea)"
-          value={supplier}
-          onChange={(e) => setSupplier(e.target.value)}
-          className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-        />
-        <input
-          placeholder="Category (e.g. Rings, Necklaces)"
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-        />
-        <div className="flex gap-2">
-          <select
-            value={costCurrency}
-            onChange={(e) => setCostCurrency(e.target.value)}
-            className="rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm font-medium"
-          >
-            {COST_CURRENCIES.map((c) => (
-              <option key={c} value={c}>
-                {c === "CNY" ? "RMB (CNY)" : c}
-              </option>
-            ))}
-          </select>
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-zinc-700">
+            {t.products.fields.nameLabel}
+          </span>
+          <input
+            required
+            placeholder={t.products.fields.namePlaceholder}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-zinc-700">
+            {t.products.fields.specLabel}
+          </span>
+          <input
+            required
+            placeholder={t.products.fields.specPlaceholder}
+            value={spec}
+            onChange={(e) => setSpec(e.target.value)}
+            className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-zinc-700">
+            {t.products.fields.supplierLabel}
+          </span>
+          <input
+            placeholder={t.products.fields.supplierPlaceholder}
+            value={supplier}
+            onChange={(e) => setSupplier(e.target.value)}
+            className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-zinc-700">
+            {t.products.fields.categoryLabel}
+          </span>
+          <input
+            placeholder={t.products.fields.categoryPlaceholder}
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+          />
+        </label>
+        <div className="block">
+          <span className="mb-1 block text-xs font-medium text-zinc-700">
+            {t.products.fields.costLabel}
+          </span>
+          <div className="flex gap-2">
+            <select
+              value={costCurrency}
+              onChange={(e) => setCostCurrency(e.target.value)}
+              className="rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm font-medium"
+            >
+              {COST_CURRENCIES.map((c) => (
+                <option key={c} value={c}>
+                  {c === "CNY" ? "RMB (CNY)" : c}
+                </option>
+              ))}
+            </select>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder={t.products.fields.costPlaceholder}
+              value={costAmount}
+              onChange={(e) => setCostAmount(e.target.value)}
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+            />
+          </div>
+        </div>
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-zinc-700">
+            {t.products.fields.priceLabel}
+          </span>
           <input
             type="number"
             min="0"
             step="0.01"
-            placeholder="Factory Cost"
-            value={costAmount}
-            onChange={(e) => setCostAmount(e.target.value)}
+            placeholder={t.products.fields.pricePlaceholder}
+            value={priceMYR}
+            onChange={(e) => setPriceMYR(e.target.value)}
             className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
           />
-        </div>
-        <input
-          type="number"
-          min="0"
-          step="0.01"
-          placeholder="Sale Price (MYR)"
-          value={priceMYR}
-          onChange={(e) => setPriceMYR(e.target.value)}
-          className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-        />
+        </label>
 
         <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
           <label className="inline-flex items-center gap-2 text-sm text-zinc-700">
@@ -300,7 +330,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
               checked={isRing}
               onChange={(e) => setIsRing(e.target.checked)}
             />
-            Ring Sizes (11–22)
+            {t.products.fields.ringSizes}
           </label>
           {isRing && (
             <label className="inline-flex items-center gap-2 text-sm text-zinc-700">
@@ -309,7 +339,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
                 checked={ringOtherSize}
                 onChange={(e) => setRingOtherSize(e.target.checked)}
               />
-              Allow Custom Size
+              {t.products.fields.ringCustom}
             </label>
           )}
         </div>
@@ -547,62 +577,93 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <input
-                  required
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  placeholder="Product Name"
-                  className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-                />
-                <input
-                  required
-                  value={editSpec}
-                  onChange={(e) => setEditSpec(e.target.value)}
-                  placeholder="Variant / Spec"
-                  className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-                />
-                <input
-                  value={editSupplier}
-                  onChange={(e) => setEditSupplier(e.target.value)}
-                  placeholder="Factory / Supplier"
-                  className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-                />
-                <input
-                  value={editCategory}
-                  onChange={(e) => setEditCategory(e.target.value)}
-                  placeholder="Category"
-                  className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-                />
-                <div className="flex gap-2">
-                  <select
-                    value={editCostCurrency}
-                    onChange={(e) => setEditCostCurrency(e.target.value)}
-                    className="rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm font-medium"
-                  >
-                    {COST_CURRENCIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c === "CNY" ? "RMB (CNY)" : c}
-                      </option>
-                    ))}
-                  </select>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-zinc-700">
+                    {t.products.fields.nameLabel}
+                  </span>
+                  <input
+                    required
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    placeholder={t.products.fields.namePlaceholder}
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-zinc-700">
+                    {t.products.fields.specLabel}
+                  </span>
+                  <input
+                    required
+                    value={editSpec}
+                    onChange={(e) => setEditSpec(e.target.value)}
+                    placeholder={t.products.fields.specPlaceholder}
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-zinc-700">
+                    {t.products.fields.supplierLabel}
+                  </span>
+                  <input
+                    value={editSupplier}
+                    onChange={(e) => setEditSupplier(e.target.value)}
+                    placeholder={t.products.fields.supplierPlaceholder}
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-zinc-700">
+                    {t.products.fields.categoryLabel}
+                  </span>
+                  <input
+                    value={editCategory}
+                    onChange={(e) => setEditCategory(e.target.value)}
+                    placeholder={t.products.fields.categoryPlaceholder}
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+                  />
+                </label>
+                <div className="block">
+                  <span className="mb-1 block text-xs font-medium text-zinc-700">
+                    {t.products.fields.costLabel}
+                  </span>
+                  <div className="flex gap-2">
+                    <select
+                      value={editCostCurrency}
+                      onChange={(e) => setEditCostCurrency(e.target.value)}
+                      className="rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-sm font-medium"
+                    >
+                      {COST_CURRENCIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c === "CNY" ? "RMB (CNY)" : c}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      placeholder={t.products.fields.costPlaceholder}
+                      value={editCostAmount}
+                      onChange={(e) => setEditCostAmount(e.target.value)}
+                      className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+                </div>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-zinc-700">
+                    {t.products.fields.priceLabel}
+                  </span>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
-                    value={editCostAmount}
-                    onChange={(e) => setEditCostAmount(e.target.value)}
+                    value={editPriceMYR}
+                    onChange={(e) => setEditPriceMYR(e.target.value)}
+                    placeholder={t.products.fields.pricePlaceholder}
                     className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
                   />
-                </div>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={editPriceMYR}
-                  onChange={(e) => setEditPriceMYR(e.target.value)}
-                  placeholder="Sale Price (MYR)"
-                  className="rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-                />
+                </label>
               </div>
 
               <div className="flex flex-wrap items-center gap-4">
@@ -612,7 +673,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
                     checked={editIsRing}
                     onChange={(e) => setEditIsRing(e.target.checked)}
                   />
-                  Ring Sizes (11–22)
+                  {t.products.fields.ringSizes}
                 </label>
                 {editIsRing && (
                   <label className="inline-flex items-center gap-2 text-sm text-zinc-700">
@@ -621,7 +682,7 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
                       checked={editRingOtherSize}
                       onChange={(e) => setEditRingOtherSize(e.target.checked)}
                     />
-                    Allow Custom Size
+                    {t.products.fields.ringCustom}
                   </label>
                 )}
               </div>

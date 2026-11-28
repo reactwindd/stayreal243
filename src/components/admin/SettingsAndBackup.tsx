@@ -284,61 +284,63 @@ export function SettingsAndBackup({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-zinc-700">
-              Brand Name
+              {t.settings.brandLabel}
             </span>
             <input
               value={brandName}
               onChange={(e) => setBrandName(e.target.value)}
-              className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+              placeholder={t.settings.brandPlaceholder}
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
             />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-zinc-700">
-              Bank Name (for DuitNow / Transfer)
+              {t.settings.bankNameLabel}
             </span>
             <input
               value={bankName}
               onChange={(e) => setBankName(e.target.value)}
-              placeholder="e.g. Maybank / CIMB / DuitNow"
-              className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+              placeholder={t.settings.bankNamePlaceholder}
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
             />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-zinc-700">
-              Bank Account Number
+              {t.settings.bankAccLabel}
             </span>
             <input
               value={bankAccountNo}
               onChange={(e) => setBankAccountNo(e.target.value)}
-              className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+              placeholder={t.settings.bankAccPlaceholder}
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
             />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-zinc-700">
-              Account Holder Name
+              {t.settings.bankHolderLabel}
             </span>
             <input
               value={bankAccountHolder}
               onChange={(e) => setBankAccountHolder(e.target.value)}
-              className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+              placeholder={t.settings.bankHolderPlaceholder}
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
             />
           </label>
           <label className="block sm:col-span-2">
             <span className="mb-1 block text-xs font-medium text-zinc-700">
-              Strict Non-Refundable Policy Text
+              {t.settings.refundPolicyLabel}
             </span>
             <textarea
               rows={3}
               value={refundPolicyText}
               onChange={(e) => setRefundPolicyText(e.target.value)}
-              className="w-full rounded-xl border border-zinc-300 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
             />
           </label>
         </div>
 
         <div className="rounded-xl bg-zinc-50 p-3 text-xs text-zinc-600">
-          Malaysia Shipping Rules: <strong>West Malaysia = Free (RM 0.00)</strong>{" "}
-          · <strong>East Malaysia = +RM 7.00</strong> · No tax handling.
+          {t.settings.shippingNote}
         </div>
 
         <div className="flex items-center justify-between">
