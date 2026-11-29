@@ -2,6 +2,7 @@ import { desc, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   auditLogs,
+  authenticators,
   categories,
   customers,
   orderLines,
@@ -266,6 +267,25 @@ export async function getAdminSettings() {
     .from(storeSettings)
     .where(eq(storeSettings.id, "default"));
   return rows[0] ?? null;
+}
+
+export async function getAdminSecurityData() {
+  const admin = await requireAdmin();
+  const db = getDb();
+  const passkeys = await db
+    .select({
+      credentialID: authenticators.credentialID,
+      credentialDeviceType: authenticators.credentialDeviceType,
+      credentialBackedUp: authenticators.credentialBackedUp,
+      transports: authenticators.transports,
+    })
+    .from(authenticators)
+    .where(eq(authenticators.userId, admin.id));
+
+  return {
+    email: admin.email ?? "",
+    passkeys,
+  };
 }
 
 export async function getOrderAuditLogs(orderId: string) {

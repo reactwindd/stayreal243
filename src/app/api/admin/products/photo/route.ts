@@ -12,13 +12,15 @@ import {
   uploadProductPhoto,
 } from "@/lib/r2";
 
+const PRODUCT_PHOTO_KEY_RE = /^products\/[a-f0-9-]+\.(jpg|png|webp)$/i;
+
 export async function GET(req: Request) {
   try {
     await requireAdmin();
     const { searchParams } = new URL(req.url);
     const key = searchParams.get("key") ?? "";
 
-    if (!key.startsWith("products/") || key.includes("..")) {
+    if (!PRODUCT_PHOTO_KEY_RE.test(key)) {
       return NextResponse.json({ error: "Invalid photo key." }, { status: 400 });
     }
 
@@ -78,6 +80,29 @@ export async function POST(req: Request) {
       );
     }
 
+    if (field !== "cover" && field !== "variant") {
+      return NextResponse.json(
+        { error: "Invalid photo field." },
+        { status: 400 }
+      );
+    }
+
+    const db = getDb();
+    if (productId) {
+      const [existingProduct] = await db
+        .select({ id: products.id })
+        .from(products)
+        .where(eq(products.id, productId))
+        .limit(1);
+
+      if (!existingProduct) {
+        return NextResponse.json(
+          { error: "Product not found." },
+          { status: 404 }
+        );
+      }
+    }
+
     const bytes = new Uint8Array(await file.arrayBuffer());
     const key = await uploadProductPhoto({
       mimeType: file.type,
@@ -85,7 +110,6 @@ export async function POST(req: Request) {
     });
 
     if (productId) {
-      const db = getDb();
       await db
         .update(products)
         .set(

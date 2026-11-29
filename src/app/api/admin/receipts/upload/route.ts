@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { auditLogs, orders } from "@/db/schema";
 import { AdminUnauthorizedError, requireAdmin } from "@/lib/admin-guard";
@@ -41,6 +41,17 @@ export async function POST(req: Request) {
       );
     }
 
+    const db = getDb();
+    const [existingOrder] = await db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(and(eq(orders.id, orderId), isNull(orders.deletedAt)))
+      .limit(1);
+
+    if (!existingOrder) {
+      return NextResponse.json({ error: "Order not found." }, { status: 404 });
+    }
+
     const bytes = new Uint8Array(await file.arrayBuffer());
     const key = await uploadPrivateReceipt({
       orderId,
@@ -49,24 +60,24 @@ export async function POST(req: Request) {
       body: bytes,
     });
 
-    const db = getDb();
-    await db
-      .update(orders)
-      .set({
-        receiptKey: key,
-        receiptMime: file.type,
-        receiptSize: file.size,
-        receiptName: file.name,
-        updatedAt: new Date(),
-      })
-      .where(eq(orders.id, orderId));
-
-    await db.insert(auditLogs).values({
-      orderId,
-      action: "UPLOAD_RECEIPT",
-      reviewedBy: admin.id,
-      note: `Uploaded private receipt (${file.name}, ${file.size} bytes).`,
-    });
+    await db.batch([
+      db
+        .update(orders)
+        .set({
+          receiptKey: key,
+          receiptMime: file.type,
+          receiptSize: file.size,
+          receiptName: file.name,
+          updatedAt: new Date(),
+        })
+        .where(eq(orders.id, orderId)),
+      db.insert(auditLogs).values({
+        orderId,
+        action: "UPLOAD_RECEIPT",
+        reviewedBy: admin.id,
+        note: `Uploaded private receipt (${file.name}, ${file.size} bytes).`,
+      }),
+    ]);
 
     return NextResponse.json({ ok: true, key });
   } catch (error) {

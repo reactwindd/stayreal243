@@ -299,6 +299,26 @@ export const MESSAGES = {
       importHeading: "Import Legacy Order Book Backup (JSON)",
       importBtn: "Select JSON Backup File",
       importing: "Importing...",
+      securityHeading: "Security, Passkeys & Sessions",
+      securitySub:
+        "Manage registered WebAuthn passkeys for your admin account or sign out all active devices immediately.",
+      signedInAs: "Signed in as",
+      passkeysHeading: "Registered Passkeys",
+      noPasskeys: "No passkeys found for this account.",
+      syncedBadge: "Synced",
+      deviceBoundBadge: "Device-only",
+      revokePasskeyBtn: "Revoke",
+      revoking: "Revoking...",
+      revokeLastWarning:
+        "This is the only passkey on your account. Revoking it means you must re-register a passkey on your next login. Continue?",
+      revokePasskeyConfirm:
+        "Revoke this passkey? That device will no longer be able to sign in with it.",
+      revokeAllHeading: "Active Sessions",
+      revokeAllSub:
+        "Immediately invalidate all active admin session cookies across every browser and device.",
+      revokeAllBtn: "Sign Out All Devices",
+      revokeAllConfirm:
+        "Sign out all browsers and devices (including this current session)?",
     },
     login: {
       subtitle: "WebAuthn Passkey authentication required",
@@ -600,6 +620,23 @@ export const MESSAGES = {
       importHeading: "导入旧版订单簿备份 (JSON)",
       importBtn: "选择 JSON 备份文件",
       importing: "正在导入...",
+      securityHeading: "安全、Passkey 与会话管理",
+      securitySub: "管理当前管理员账号已绑定的 Passkey，或立即使所有设备下线。",
+      signedInAs: "当前登录账号",
+      passkeysHeading: "已注册的 Passkey",
+      noPasskeys: "当前账号暂无已注册的 Passkey。",
+      syncedBadge: "云同步密钥",
+      deviceBoundBadge: "单设备密钥",
+      revokePasskeyBtn: "吊销",
+      revoking: "处理中...",
+      revokeLastWarning:
+        "这是您账号上唯一剩下的 Passkey，吊销后下次登录需重新注册。确定要继续吗？",
+      revokePasskeyConfirm:
+        "确定吊销此 Passkey？该设备将无法继续使用此密钥登录。",
+      revokeAllHeading: "活跃会话",
+      revokeAllSub: "立即使所有浏览器和设备上的管理员登录 Cookie 失效。",
+      revokeAllBtn: "注销所有设备",
+      revokeAllConfirm: "确定要注销所有设备（包括当前浏览器）吗？",
     },
     login: {
       subtitle: "需要使用 WebAuthn Passkey 通行密钥登录",

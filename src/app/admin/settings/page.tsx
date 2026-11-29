@@ -1,4 +1,4 @@
-import { getAdminSettings } from "@/lib/admin-queries";
+import { getAdminSecurityData, getAdminSettings } from "@/lib/admin-queries";
 import { MESSAGES } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
 import { SettingsAndBackup } from "@/components/admin/SettingsAndBackup";
@@ -6,8 +6,9 @@ import { SettingsAndBackup } from "@/components/admin/SettingsAndBackup";
 export const dynamic = "force-dynamic";
 
 export default async function AdminSettingsPage() {
-  const [settings, locale] = await Promise.all([
+  const [settings, security, locale] = await Promise.all([
     getAdminSettings(),
+    getAdminSecurityData(),
     getServerLocale(),
   ]);
   const t = MESSAGES[locale].settings;
@@ -19,7 +20,7 @@ export default async function AdminSettingsPage() {
           {t.title}
         </h1>
       </div>
-      <SettingsAndBackup initial={settings} />
+      <SettingsAndBackup initial={settings} security={security} />
     </div>
   );
 }

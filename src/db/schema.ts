@@ -36,6 +36,7 @@ export const users = pgTable("users", {
   emailVerified: timestamp("email_verified", { mode: "date" }),
   image: text("image"),
   role: userRoleEnum("role").notNull().default("CUSTOMER"),
+  tokenVersion: integer("token_version").notNull().default(1),
   createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
 });
 

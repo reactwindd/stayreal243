@@ -1,18 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { signOut } from "@/auth";
 import { getDb } from "@/db";
 import {
   auditLogs,
+  authenticators,
   categories,
   customers,
   orderLines,
   orders,
   products,
   storeSettings,
+  users,
 } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-guard";
 import { todayMY, toCents } from "@/lib/format";
@@ -50,7 +52,7 @@ export async function reviewOrderStatusAction(input: {
   const existing = await db
     .select()
     .from(orders)
-    .where(eq(orders.id, parsed.orderId));
+    .where(and(eq(orders.id, parsed.orderId), isNull(orders.deletedAt)));
 
   const current = existing[0];
   if (!current) {
@@ -58,27 +60,30 @@ export async function reviewOrderStatusAction(input: {
   }
 
   const now = new Date();
-  await db
-    .update(orders)
-    .set({
-      status: parsed.nextStatus,
-      tracking:
-        parsed.tracking !== undefined ? parsed.tracking.trim() : current.tracking,
+  await db.batch([
+    db
+      .update(orders)
+      .set({
+        status: parsed.nextStatus,
+        tracking:
+          parsed.tracking !== undefined
+            ? parsed.tracking.trim()
+            : current.tracking,
+        reviewedBy: admin.id,
+        reviewedAt: now,
+        updatedAt: now,
+      })
+      .where(and(eq(orders.id, parsed.orderId), isNull(orders.deletedAt))),
+    db.insert(auditLogs).values({
+      orderId: parsed.orderId,
+      action: `STATUS_${parsed.nextStatus}`,
+      fromStatus: current.status,
+      toStatus: parsed.nextStatus,
       reviewedBy: admin.id,
       reviewedAt: now,
-      updatedAt: now,
-    })
-    .where(eq(orders.id, parsed.orderId));
-
-  await db.insert(auditLogs).values({
-    orderId: parsed.orderId,
-    action: `STATUS_${parsed.nextStatus}`,
-    fromStatus: current.status,
-    toStatus: parsed.nextStatus,
-    reviewedBy: admin.id,
-    reviewedAt: now,
-    note: parsed.note?.trim() ?? "",
-  });
+      note: parsed.note?.trim() ?? "",
+    }),
+  ]);
 
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
@@ -90,28 +95,32 @@ export async function softDeleteOrderAction(orderId: string) {
   const db = getDb();
   const now = new Date();
 
-  const existing = await db.select().from(orders).where(eq(orders.id, orderId));
+  const existing = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.id, orderId), isNull(orders.deletedAt)));
   if (!existing[0]) throw new Error("Order not found.");
 
-  await db
-    .update(orders)
-    .set({
-      deletedAt: todayMY(),
+  await db.batch([
+    db
+      .update(orders)
+      .set({
+        deletedAt: todayMY(),
+        reviewedBy: admin.id,
+        reviewedAt: now,
+        updatedAt: now,
+      })
+      .where(and(eq(orders.id, orderId), isNull(orders.deletedAt))),
+    db.insert(auditLogs).values({
+      orderId,
+      action: "SOFT_DELETE_ORDER",
+      fromStatus: existing[0].status,
+      toStatus: existing[0].status,
       reviewedBy: admin.id,
       reviewedAt: now,
-      updatedAt: now,
-    })
-    .where(eq(orders.id, orderId));
-
-  await db.insert(auditLogs).values({
-    orderId,
-    action: "SOFT_DELETE_ORDER",
-    fromStatus: existing[0].status,
-    toStatus: existing[0].status,
-    reviewedBy: admin.id,
-    reviewedAt: now,
-    note: "Moved to trash from admin inspection drawer.",
-  });
+      note: "Moved to trash from admin inspection drawer.",
+    }),
+  ]);
 
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
@@ -263,6 +272,15 @@ export async function createProductWithVariantsAction(input: {
     .parse(input);
 
   const db = getDb();
+  const [duplicateName] = await db
+    .select({ id: products.id })
+    .from(products)
+    .where(eq(products.name, parsed.name))
+    .limit(1);
+  if (duplicateName) {
+    throw new Error("A product with this name already exists.");
+  }
+
   const now = new Date();
   await ensureCategoryExists(db, parsed.category);
   const { primary, gallery } = normalizeGallery(
@@ -272,7 +290,7 @@ export async function createProductWithVariantsAction(input: {
   const isRing = parsed.productType === "RING";
 
   if (parsed.variants.length > 0) {
-    for (const [idx, v] of parsed.variants.entries()) {
+    const variantRows = parsed.variants.map((v, idx) => {
       const carats = normalizeCaratOptions(isRing, v.caratOptions);
       const baseCost = carats
         ? carats[0].costCents
@@ -282,7 +300,7 @@ export async function createProductWithVariantsAction(input: {
         : toCents(v.priceMYR || "0");
       const resolvedSpec =
         v.spec || (isRing ? v.caratSize || carats?.[0]?.label : "") || "Standard";
-      await db.insert(products).values({
+      return {
         name: parsed.name,
         spec: resolvedSpec,
         sortOrder: idx,
@@ -308,8 +326,9 @@ export async function createProductWithVariantsAction(input: {
         photoKey: v.photoKey ?? null,
         createdAt: now,
         updatedAt: now,
-      });
-    }
+      };
+    });
+    await db.insert(products).values(variantRows);
   } else {
     const s = parsed.standalone;
     const carats = normalizeCaratOptions(isRing, s?.caratOptions);
@@ -379,6 +398,17 @@ export async function updateProductGroupMetaAction(input: {
     .parse(input);
 
   const db = getDb();
+  if (parsed.name !== parsed.previousName) {
+    const [collision] = await db
+      .select({ id: products.id })
+      .from(products)
+      .where(eq(products.name, parsed.name))
+      .limit(1);
+    if (collision) {
+      throw new Error("Another product already uses this name.");
+    }
+  }
+
   const now = new Date();
   await ensureCategoryExists(db, parsed.category);
 
@@ -389,7 +419,7 @@ export async function updateProductGroupMetaAction(input: {
     : null;
   const isRing = parsed.productType === "RING";
 
-  await db
+  const groupUpdate = db
     .update(products)
     .set({
       name: parsed.name,
@@ -416,7 +446,7 @@ export async function updateProductGroupMetaAction(input: {
     const basePrice = carats
       ? carats[0].priceCents
       : toCents(s.priceMYR || "0");
-    await db
+    const standaloneUpdate = db
       .update(products)
       .set({
         caratSize: isRing && !carats ? s.caratSize : "",
@@ -434,6 +464,10 @@ export async function updateProductGroupMetaAction(input: {
         updatedAt: now,
       })
       .where(and(eq(products.id, s.id), eq(products.name, parsed.name)));
+
+    await db.batch([groupUpdate, standaloneUpdate]);
+  } else {
+    await groupUpdate;
   }
 
   revalidatePath("/admin/products");
@@ -596,14 +630,16 @@ export async function upsertProductAction(input: {
 export async function reorderProductVariantsAction(orderedIds: string[]) {
   await requireAdmin();
   const ids = z.array(z.string().min(1)).max(100).parse(orderedIds);
+  if (ids.length === 0) return;
   const db = getDb();
   const now = new Date();
-  for (let i = 0; i < ids.length; i++) {
-    await db
+  const updates = ids.map((id, i) =>
+    db
       .update(products)
       .set({ sortOrder: i, updatedAt: now })
-      .where(eq(products.id, ids[i]));
-  }
+      .where(eq(products.id, id))
+  );
+  await db.batch([updates[0], ...updates.slice(1)]);
   revalidatePath("/admin/products");
   revalidatePath("/admin/orders");
 }
@@ -749,25 +785,6 @@ export async function createManualOrderAction(input: {
     .slice(0, 4)
     .toUpperCase()}`;
 
-  await db.insert(orders).values({
-    id: orderId,
-    code,
-    orderDate: todayMY(),
-    batch: parsed.batch,
-    status: "PENDING",
-    shippingRegion: parsed.shippingRegion,
-    shippingCents,
-    discountCents: toCents(parsed.discountMYR),
-    customerId: parsed.customerId || null,
-    customerName: parsed.customerName,
-    ig: parsed.ig,
-    phone: parsed.phone,
-    address: parsed.address,
-    notes: parsed.notes,
-    reviewedBy: admin.id,
-    reviewedAt: new Date(),
-  });
-
   const selectedCarat =
     product.caratOptions && product.caratOptions.length > 0
       ? product.caratOptions.find(
@@ -791,32 +808,52 @@ export async function createManualOrderAction(input: {
       ? `${carat} · ${baseSpec}`
       : baseSpec || carat;
 
-  await db.insert(orderLines).values({
-    orderId,
-    productId: product.id,
-    name: product.name,
-    spec: lineSpec,
-    supplier: product.supplier,
-    salesCategory: product.salesCategory || product.category,
-    qty: parsed.qty,
-    bought: 0,
-    costCents: unitCostCents,
-    costCurrency: product.costCurrency,
-    priceCents: unitPriceCents,
-    ringSize: parsed.ringSize ?? "",
-    customSize: parsed.customSize?.trim() ?? "",
-    customColor: parsed.customColor?.trim() ?? "",
-    customFeeCents: toCents(parsed.customFeeMYR ?? "0"),
-  });
-
-  await db.insert(auditLogs).values({
-    orderId,
-    action: "CREATE_ORDER",
-    fromStatus: null,
-    toStatus: "PENDING",
-    reviewedBy: admin.id,
-    note: "Manual order created from admin dashboard.",
-  });
+  const now = new Date();
+  await db.batch([
+    db.insert(orders).values({
+      id: orderId,
+      code,
+      orderDate: todayMY(),
+      batch: parsed.batch,
+      status: "PENDING",
+      shippingRegion: parsed.shippingRegion,
+      shippingCents,
+      discountCents: toCents(parsed.discountMYR),
+      customerId: parsed.customerId || null,
+      customerName: parsed.customerName,
+      ig: parsed.ig,
+      phone: parsed.phone,
+      address: parsed.address,
+      notes: parsed.notes,
+      reviewedBy: admin.id,
+      reviewedAt: now,
+    }),
+    db.insert(orderLines).values({
+      orderId,
+      productId: product.id,
+      name: product.name,
+      spec: lineSpec,
+      supplier: product.supplier,
+      salesCategory: product.salesCategory || product.category,
+      qty: parsed.qty,
+      bought: 0,
+      costCents: unitCostCents,
+      costCurrency: product.costCurrency,
+      priceCents: unitPriceCents,
+      ringSize: parsed.ringSize ?? "",
+      customSize: parsed.customSize?.trim() ?? "",
+      customColor: parsed.customColor?.trim() ?? "",
+      customFeeCents: toCents(parsed.customFeeMYR ?? "0"),
+    }),
+    db.insert(auditLogs).values({
+      orderId,
+      action: "CREATE_ORDER",
+      fromStatus: null,
+      toStatus: "PENDING",
+      reviewedBy: admin.id,
+      note: "Manual order created from admin dashboard.",
+    }),
+  ]);
 
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
@@ -921,6 +958,40 @@ export async function updateStoreSettingsAction(input: {
     });
 
   revalidatePath("/admin/settings");
+}
+
+export async function revokePasskeyAction(credentialId: string) {
+  const admin = await requireAdmin();
+  const parsedCredentialId = z.string().trim().min(1).parse(credentialId);
+  const db = getDb();
+
+  const deleted = await db
+    .delete(authenticators)
+    .where(
+      and(
+        eq(authenticators.credentialID, parsedCredentialId),
+        eq(authenticators.userId, admin.id)
+      )
+    )
+    .returning({ credentialID: authenticators.credentialID });
+
+  if (deleted.length === 0) {
+    throw new Error("Passkey not found.");
+  }
+
+  revalidatePath("/admin/settings");
+}
+
+export async function revokeAllSessionsAction() {
+  const admin = await requireAdmin();
+  const db = getDb();
+  await db
+    .update(users)
+    .set({ tokenVersion: sql`${users.tokenVersion} + 1` })
+    .where(eq(users.id, admin.id));
+
+  revalidatePath("/admin/settings");
+  await signOut({ redirectTo: "/admin/login" });
 }
 
 const LEGACY_STATUS_MAP: Record<

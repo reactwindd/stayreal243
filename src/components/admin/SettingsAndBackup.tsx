@@ -2,9 +2,18 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Save, UploadCloud } from "lucide-react";
+import {
+  KeyRound,
+  LogOut,
+  Save,
+  ShieldAlert,
+  Trash2,
+  UploadCloud,
+} from "lucide-react";
 import {
   importLegacyRecordsBatchAction,
+  revokeAllSessionsAction,
+  revokePasskeyAction,
   updateStoreSettingsAction,
 } from "@/app/admin/actions";
 import { hapticError, hapticSuccess } from "@/lib/haptics";
@@ -17,6 +26,18 @@ interface SettingsData {
   bankAccountNo: string;
   bankAccountHolder: string;
   refundPolicyText: string;
+}
+
+interface PasskeySummary {
+  credentialID: string;
+  credentialDeviceType: string;
+  credentialBackedUp: boolean;
+  transports: string | null;
+}
+
+interface SecurityData {
+  email: string;
+  passkeys: PasskeySummary[];
 }
 
 interface LegacyFileRef {
@@ -58,12 +79,16 @@ function stripOrderAttachment(o: Record<string, unknown>): Record<string, unknow
 
 export function SettingsAndBackup({
   initial,
+  security,
 }: {
   initial: SettingsData | null;
+  security: SecurityData;
 }) {
   const router = useRouter();
   const { t } = useLocale();
   const [isPending, startTransition] = useTransition();
+  const [securityPending, setSecurityPending] = useState<string | null>(null);
+  const [securityMsg, setSecurityMsg] = useState<string | null>(null);
   const [brandName, setBrandName] = useState(
     initial?.brandName ?? "stayreal243"
   );
@@ -392,6 +417,154 @@ export function SettingsAndBackup({
           </MotionButton>
         </div>
       </form>
+
+      {/* Admin Security: Passkeys & Active Sessions */}
+      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-semibold text-zinc-900">
+              <ShieldAlert className="h-4 w-4 text-zinc-600" />
+              {t.settings.securityHeading}
+            </h2>
+            <p className="mt-1 text-sm text-zinc-500">
+              {t.settings.securitySub}
+            </p>
+            {security.email && (
+              <p className="mt-2 text-xs text-zinc-500">
+                {t.settings.signedInAs}:{" "}
+                <span className="font-medium text-zinc-800">
+                  {security.email}
+                </span>
+              </p>
+            )}
+          </div>
+        </div>
+
+        {securityMsg && (
+          <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            {securityMsg}
+          </p>
+        )}
+
+        <div className="mt-5 space-y-3">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+            {t.settings.passkeysHeading} ({security.passkeys.length})
+          </h3>
+          {security.passkeys.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-zinc-200 px-4 py-3 text-sm text-zinc-500">
+              {t.settings.noPasskeys}
+            </p>
+          ) : (
+            <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200">
+              {security.passkeys.map((pk) => {
+                const isRevoking = securityPending === pk.credentialID;
+                const shortId =
+                  pk.credentialID.length > 18
+                    ? `${pk.credentialID.slice(0, 10)}...${pk.credentialID.slice(-6)}`
+                    : pk.credentialID;
+                return (
+                  <li
+                    key={pk.credentialID}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                  >
+                    <div className="flex items-center gap-3">
+                      <KeyRound className="h-4 w-4 shrink-0 text-zinc-500" />
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <code className="text-xs font-medium text-zinc-800">
+                            {shortId}
+                          </code>
+                          <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
+                            {pk.credentialBackedUp
+                              ? t.settings.syncedBadge
+                              : t.settings.deviceBoundBadge}
+                          </span>
+                          <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] text-zinc-500">
+                            {pk.credentialDeviceType}
+                          </span>
+                        </div>
+                        {pk.transports && (
+                          <p className="mt-0.5 text-xs text-zinc-400">
+                            {pk.transports}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <MotionButton
+                      type="button"
+                      disabled={securityPending !== null}
+                      onClick={async () => {
+                        const msg =
+                          security.passkeys.length <= 1
+                            ? t.settings.revokeLastWarning
+                            : t.settings.revokePasskeyConfirm;
+                        if (!window.confirm(msg)) return;
+                        setSecurityMsg(null);
+                        setSecurityPending(pk.credentialID);
+                        try {
+                          await revokePasskeyAction(pk.credentialID);
+                          hapticSuccess();
+                          router.refresh();
+                        } catch (err) {
+                          hapticError();
+                          setSecurityMsg(
+                            err instanceof Error
+                              ? err.message
+                              : "Unable to revoke passkey."
+                          );
+                        } finally {
+                          setSecurityPending(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {isRevoking
+                        ? t.settings.revoking
+                        : t.settings.revokePasskeyBtn}
+                    </MotionButton>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-zinc-100 pt-5">
+          <div>
+            <p className="text-sm font-medium text-zinc-900">
+              {t.settings.revokeAllHeading}
+            </p>
+            <p className="text-xs text-zinc-500">{t.settings.revokeAllSub}</p>
+          </div>
+          <MotionButton
+            type="button"
+            disabled={securityPending !== null}
+            onClick={async () => {
+              if (!window.confirm(t.settings.revokeAllConfirm)) return;
+              setSecurityMsg(null);
+              setSecurityPending("all-sessions");
+              try {
+                await revokeAllSessionsAction();
+              } catch (err) {
+                hapticError();
+                setSecurityMsg(
+                  err instanceof Error
+                    ? err.message
+                    : "Unable to revoke active sessions."
+                );
+                setSecurityPending(null);
+              }
+            }}
+            className="inline-flex items-center gap-2 rounded-xl border border-rose-300 bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-50"
+          >
+            <LogOut className="h-4 w-4" />
+            {securityPending === "all-sessions"
+              ? t.settings.revoking
+              : t.settings.revokeAllBtn}
+          </MotionButton>
+        </div>
+      </section>
 
       {/* Legacy Jewelry Order Book JSON Backup Importer (Chunked) */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
