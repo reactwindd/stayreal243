@@ -384,6 +384,8 @@ export const MESSAGES = {
       proceedCheckoutBtn: "Checkout Coming Next",
       qtyShort: "Qty",
       removeItem: "Remove",
+      termsLink: "Terms & Conditions",
+      privacyLink: "Privacy Policy",
     },
   },
   zh: {
@@ -759,6 +761,8 @@ export const MESSAGES = {
       proceedCheckoutBtn: "结账流程即将上线",
       qtyShort: "数量",
       removeItem: "移除",
+      termsLink: "服务条款",
+      privacyLink: "隐私政策",
     },
   },
 } as const;
