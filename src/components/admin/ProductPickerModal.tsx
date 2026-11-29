@@ -15,9 +15,11 @@ export interface PickerProductOption {
   category: string;
   salesCategory: string;
   priceCents: number;
+  coverPhotoKey: string | null;
   photoKey: string | null;
   ringSizes: string[] | null;
   ringOtherSize: boolean;
+  active: boolean;
 }
 
 export function ProductPickerModal({
@@ -62,6 +64,7 @@ export function ProductPickerModal({
     >();
 
     for (const p of products) {
+      if (!p.active) continue;
       const cat = (p.category || p.salesCategory || "").trim();
       if (categoryFilter !== "ALL" && cat !== categoryFilter) continue;
       if (
@@ -75,13 +78,13 @@ export function ProductPickerModal({
         map.set(p.name, {
           name: p.name,
           category: cat,
-          coverPhotoKey: p.photoKey,
+          coverPhotoKey: p.coverPhotoKey || p.photoKey,
           variants: [],
         });
       }
       const group = map.get(p.name)!;
-      if (!group.coverPhotoKey && p.photoKey) {
-        group.coverPhotoKey = p.photoKey;
+      if (!group.coverPhotoKey && (p.coverPhotoKey || p.photoKey)) {
+        group.coverPhotoKey = p.coverPhotoKey || p.photoKey;
       }
       group.variants.push(p);
     }
@@ -192,6 +195,7 @@ export function ProductPickerModal({
                 <div className="divide-y divide-zinc-100">
                   {group.variants.map((variant) => {
                     const isSelected = variant.id === selectedId;
+                    const vPhoto = variant.photoKey;
                     return (
                       <button
                         key={variant.id}
@@ -206,19 +210,30 @@ export function ProductPickerModal({
                             : "hover:bg-zinc-50"
                         }`}
                       >
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">
-                            {variant.spec}
-                          </p>
-                          {variant.supplier && (
-                            <p
-                              className={`truncate text-xs ${
-                                isSelected ? "text-zinc-300" : "text-zinc-500"
-                              }`}
-                            >
-                              {variant.supplier}
-                            </p>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          {vPhoto && (
+                            <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
+                              <img
+                                src={`/api/admin/products/photo?key=${encodeURIComponent(vPhoto)}`}
+                                alt={variant.spec}
+                                className="h-full w-full object-cover"
+                              />
+                            </div>
                           )}
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium">
+                              {variant.spec}
+                            </p>
+                            {variant.supplier && (
+                              <p
+                                className={`truncate text-xs ${
+                                  isSelected ? "text-zinc-300" : "text-zinc-500"
+                                }`}
+                              >
+                                {variant.supplier}
+                              </p>
+                            )}
+                          </div>
                         </div>
                         <span className="shrink-0 text-sm font-semibold">
                           {formatMYR(variant.priceCents)}

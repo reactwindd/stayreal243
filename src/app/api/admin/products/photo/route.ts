@@ -51,6 +51,7 @@ export async function POST(req: Request) {
     const formData = await req.formData();
     const file = formData.get("file");
     const productId = String(formData.get("productId") ?? "").trim();
+    const field = String(formData.get("field") ?? "variant").trim();
 
     if (!(file instanceof File)) {
       return NextResponse.json(
@@ -87,7 +88,11 @@ export async function POST(req: Request) {
       const db = getDb();
       await db
         .update(products)
-        .set({ photoKey: key, updatedAt: new Date() })
+        .set(
+          field === "cover"
+            ? { coverPhotoKey: key, updatedAt: new Date() }
+            : { photoKey: key, updatedAt: new Date() }
+        )
         .where(eq(products.id, productId));
     }
 

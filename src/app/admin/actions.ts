@@ -15,7 +15,7 @@ import {
   storeSettings,
 } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-guard";
-import { RING_SIZES, todayMY, toCents } from "@/lib/format";
+import { todayMY, toCents } from "@/lib/format";
 import { isR2Configured, uploadPrivateReceipt } from "@/lib/r2";
 
 export async function adminSignOutAction() {
@@ -148,6 +148,124 @@ export async function updateProcurementBoughtAction(input: {
   revalidatePath("/admin/procurement");
 }
 
+const variantInputSchema = z.object({
+  spec: z.string().trim().min(1).max(160),
+  supplier: z.string().trim().max(160).default(""),
+  costAmount: z.string(),
+  costCurrency: z.string().trim().regex(/^[A-Z]{3}$/),
+  priceMYR: z.string(),
+  specNotes: z.string().max(1200).optional(),
+  photoKey: z.string().max(255).nullable().optional(),
+  sizeOptions: z.array(z.string().trim().min(1).max(40)).nullable().optional(),
+  allowOtherSize: z.boolean().default(false),
+  active: z.boolean().default(true),
+});
+
+async function ensureCategoryExists(db: ReturnType<typeof getDb>, name: string) {
+  const trimmed = name.trim();
+  if (!trimmed) return;
+  const slug = trimmed
+    .toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fa5]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+  await db
+    .insert(categories)
+    .values({
+      name: trimmed,
+      slug: slug || crypto.randomUUID().slice(0, 8),
+    })
+    .onConflictDoNothing();
+}
+
+export async function createProductWithVariantsAction(input: {
+  name: string;
+  category: string;
+  productNotes?: string;
+  coverPhotoKey?: string | null;
+  variants: Array<z.infer<typeof variantInputSchema>>;
+}) {
+  await requireAdmin();
+  const parsed = z
+    .object({
+      name: z.string().trim().min(1).max(160),
+      category: z.string().trim().max(60),
+      productNotes: z.string().max(1200).optional(),
+      coverPhotoKey: z.string().max(255).nullable().optional(),
+      variants: z.array(variantInputSchema).min(1).max(50),
+    })
+    .parse(input);
+
+  const db = getDb();
+  const now = new Date();
+  await ensureCategoryExists(db, parsed.category);
+
+  for (const v of parsed.variants) {
+    await db.insert(products).values({
+      name: parsed.name,
+      spec: v.spec,
+      supplier: v.supplier,
+      category: parsed.category,
+      salesCategory: parsed.category,
+      productNotes: parsed.productNotes?.trim() ?? "",
+      specNotes: v.specNotes?.trim() ?? "",
+      costCents: toCents(v.costAmount),
+      costCurrency: v.costCurrency,
+      priceCents: toCents(v.priceMYR),
+      active: v.active,
+      ringSizes: v.sizeOptions && v.sizeOptions.length > 0 ? v.sizeOptions : null,
+      ringOtherSize: v.allowOtherSize,
+      coverPhotoKey: parsed.coverPhotoKey ?? null,
+      photoKey: v.photoKey ?? null,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/categories");
+  revalidatePath("/admin/orders");
+}
+
+export async function updateProductGroupMetaAction(input: {
+  previousName: string;
+  name: string;
+  category: string;
+  productNotes?: string;
+  coverPhotoKey?: string | null;
+}) {
+  await requireAdmin();
+  const parsed = z
+    .object({
+      previousName: z.string().trim().min(1).max(160),
+      name: z.string().trim().min(1).max(160),
+      category: z.string().trim().max(60),
+      productNotes: z.string().max(1200).optional(),
+      coverPhotoKey: z.string().max(255).nullable().optional(),
+    })
+    .parse(input);
+
+  const db = getDb();
+  await ensureCategoryExists(db, parsed.category);
+
+  await db
+    .update(products)
+    .set({
+      name: parsed.name,
+      category: parsed.category,
+      salesCategory: parsed.category,
+      productNotes: parsed.productNotes?.trim() ?? "",
+      ...(parsed.coverPhotoKey !== undefined
+        ? { coverPhotoKey: parsed.coverPhotoKey }
+        : {}),
+      updatedAt: new Date(),
+    })
+    .where(eq(products.name, parsed.previousName));
+
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/categories");
+  revalidatePath("/admin/orders");
+}
+
 export async function upsertProductAction(input: {
   id?: string;
   name: string;
@@ -159,9 +277,11 @@ export async function upsertProductAction(input: {
   costCurrency: string;
   priceMYR: string;
   active: boolean;
-  isRing: boolean;
-  ringOtherSize: boolean;
+  sizeOptions?: string[] | null;
+  allowOtherSize: boolean;
   productNotes?: string;
+  specNotes?: string;
+  coverPhotoKey?: string | null;
   photoKey?: string | null;
 }) {
   await requireAdmin();
@@ -177,15 +297,22 @@ export async function upsertProductAction(input: {
       costCurrency: z.string().trim().regex(/^[A-Z]{3}$/),
       priceMYR: z.string(),
       active: z.boolean(),
-      isRing: z.boolean(),
-      ringOtherSize: z.boolean(),
+      sizeOptions: z
+        .array(z.string().trim().min(1).max(40))
+        .nullable()
+        .optional(),
+      allowOtherSize: z.boolean(),
       productNotes: z.string().max(1200).optional(),
+      specNotes: z.string().max(1200).optional(),
+      coverPhotoKey: z.string().max(255).nullable().optional(),
       photoKey: z.string().max(255).nullable().optional(),
     })
     .parse(input);
 
   const db = getDb();
   const now = new Date();
+  await ensureCategoryExists(db, parsed.category);
+
   const values = {
     name: parsed.name,
     spec: parsed.spec,
@@ -196,9 +323,20 @@ export async function upsertProductAction(input: {
     costCurrency: parsed.costCurrency,
     priceCents: toCents(parsed.priceMYR),
     active: parsed.active,
-    ringSizes: parsed.isRing ? RING_SIZES : null,
-    ringOtherSize: parsed.ringOtherSize,
-    productNotes: parsed.productNotes?.trim() ?? "",
+    ringSizes:
+      parsed.sizeOptions && parsed.sizeOptions.length > 0
+        ? parsed.sizeOptions
+        : null,
+    ringOtherSize: parsed.allowOtherSize,
+    ...(parsed.productNotes !== undefined
+      ? { productNotes: parsed.productNotes.trim() }
+      : {}),
+    ...(parsed.specNotes !== undefined
+      ? { specNotes: parsed.specNotes.trim() }
+      : {}),
+    ...(parsed.coverPhotoKey !== undefined
+      ? { coverPhotoKey: parsed.coverPhotoKey }
+      : {}),
     ...(parsed.photoKey !== undefined ? { photoKey: parsed.photoKey } : {}),
     updatedAt: now,
   };
@@ -213,6 +351,7 @@ export async function upsertProductAction(input: {
   }
 
   revalidatePath("/admin/products");
+  revalidatePath("/admin/categories");
   revalidatePath("/admin/orders");
 }
 

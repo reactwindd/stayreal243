@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { ChevronDown, Gem, Plus, X } from "lucide-react";
 import { createManualOrderAction } from "@/app/admin/actions";
-import { formatMYR, RING_SIZES } from "@/lib/format";
+import { formatMYR } from "@/lib/format";
 import { hapticError, hapticSuccess } from "@/lib/haptics";
 import type { CustomerRow } from "./CustomersManager";
 import { FloatingSheet } from "./FloatingSheet";
@@ -239,9 +239,13 @@ export function ManualOrderForm({
                   {selectedProduct ? (
                     <div className="flex min-w-0 items-center gap-2.5">
                       <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-zinc-200 bg-zinc-50">
-                        {selectedProduct.photoKey ? (
+                        {(selectedProduct.photoKey ||
+                          selectedProduct.coverPhotoKey) ? (
                           <img
-                            src={`/api/admin/products/photo?key=${encodeURIComponent(selectedProduct.photoKey)}`}
+                            src={`/api/admin/products/photo?key=${encodeURIComponent(
+                              (selectedProduct.photoKey ||
+                                selectedProduct.coverPhotoKey)!
+                            )}`}
                             alt={selectedProduct.name}
                             className="h-full w-full object-cover"
                           />
@@ -292,31 +296,30 @@ export function ManualOrderForm({
                 </label>
               </div>
 
-              {selectedProduct?.ringSizes && (
-                <label className="block sm:col-span-2">
-                  <span className="mb-1 block text-xs font-medium text-zinc-700">
-                    {t.manualOrder.ringSizeLabel}
-                  </span>
-                  <select
-                    value={ringSize}
-                    onChange={(e) => setRingSize(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm"
-                  >
-                    <option value="">{t.manualOrder.selectSize}</option>
-                    {(selectedProduct.ringSizes.length
-                      ? selectedProduct.ringSizes
-                      : RING_SIZES
-                    ).map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                    {selectedProduct.ringOtherSize && (
-                      <option value="other">{t.manualOrder.otherSize}</option>
-                    )}
-                  </select>
-                </label>
-              )}
+              {selectedProduct &&
+                ((selectedProduct.ringSizes?.length ?? 0) > 0 ||
+                  selectedProduct.ringOtherSize) && (
+                  <label className="block sm:col-span-2">
+                    <span className="mb-1 block text-xs font-medium text-zinc-700">
+                      {t.manualOrder.ringSizeLabel}
+                    </span>
+                    <select
+                      value={ringSize}
+                      onChange={(e) => setRingSize(e.target.value)}
+                      className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm"
+                    >
+                      <option value="">{t.manualOrder.selectSize}</option>
+                      {(selectedProduct.ringSizes ?? []).map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                      {selectedProduct.ringOtherSize && (
+                        <option value="other">{t.manualOrder.otherSize}</option>
+                      )}
+                    </select>
+                  </label>
+                )}
 
               {/* Customization (Available for ANY product) */}
               <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5 sm:col-span-2">

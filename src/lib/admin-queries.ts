@@ -16,17 +16,37 @@ export async function getAdminOverviewData() {
   await requireAdmin();
   const db = getDb();
 
-  const allOrders = await db
-    .select()
-    .from(orders)
-    .where(isNull(orders.deletedAt))
-    .orderBy(desc(orders.orderDate), desc(orders.createdAt));
+  const [allOrders, allLines, allProducts] = await Promise.all([
+    db
+      .select()
+      .from(orders)
+      .where(isNull(orders.deletedAt))
+      .orderBy(desc(orders.orderDate), desc(orders.createdAt)),
+    db.select().from(orderLines),
+    db.select().from(products),
+  ]);
 
-  const allLines = await db.select().from(orderLines);
-  const linesByOrder = new Map<string, typeof allLines>();
+  const productById = new Map(allProducts.map((p) => [p.id, p]));
+  const coverByName = new Map<string, string>();
+  for (const p of allProducts) {
+    if (!coverByName.has(p.name) && (p.coverPhotoKey || p.photoKey)) {
+      coverByName.set(p.name, (p.coverPhotoKey || p.photoKey)!);
+    }
+  }
+
+  const linesByOrder = new Map<
+    string,
+    Array<(typeof allLines)[number] & { photoKey: string | null }>
+  >();
   for (const line of allLines) {
+    const prod = line.productId ? productById.get(line.productId) : undefined;
+    const resolvedPhoto =
+      prod?.photoKey ??
+      prod?.coverPhotoKey ??
+      coverByName.get(line.name) ??
+      null;
     const existing = linesByOrder.get(line.orderId) ?? [];
-    existing.push(line);
+    existing.push({ ...line, photoKey: resolvedPhoto });
     linesByOrder.set(line.orderId, existing);
   }
 

@@ -207,31 +207,44 @@ export function SettingsAndBackup({
           | null
           | undefined;
         const directPhoto = p.photo as LegacyFileRef | null | undefined;
-        const chosen =
-          variantPhoto?.photo ??
-          directPhoto ??
-          coverByName.get(String(p.name));
+        const variantChosen = variantPhoto?.photo ?? directPhoto;
+        const coverChosen = coverByName.get(String(p.name));
 
-        if (!chosen?.id) continue;
-        const dataUrl = fileMap.get(chosen.id);
-        if (typeof dataUrl !== "string" || !dataUrl.includes(",")) continue;
+        const uploads: Array<{ ref: LegacyFileRef; field: "cover" | "variant" }> =
+          [];
+        if (coverChosen?.id) {
+          uploads.push({ ref: coverChosen, field: "cover" });
+        }
+        if (variantChosen?.id) {
+          uploads.push({ ref: variantChosen, field: "variant" });
+        }
 
-        setImportMsg(
-          `Uploading product photos (${uploadedPhotos + 1})...`
-        );
-        try {
-          const photoFile = dataUrlToFile(dataUrl, chosen.name, chosen.type);
-          const fd = new FormData();
-          fd.append("file", photoFile);
-          fd.append("productId", String(p.id));
-          const res = await fetch("/api/admin/products/photo", {
-            method: "POST",
-            body: fd,
-          });
-          if (res.ok) uploadedPhotos += 1;
-          else skippedPhotos += 1;
-        } catch {
-          skippedPhotos += 1;
+        for (const item of uploads) {
+          const dataUrl = fileMap.get(item.ref.id);
+          if (typeof dataUrl !== "string" || !dataUrl.includes(",")) continue;
+
+          setImportMsg(
+            `Uploading product photos (${uploadedPhotos + 1})...`
+          );
+          try {
+            const photoFile = dataUrlToFile(
+              dataUrl,
+              item.ref.name,
+              item.ref.type
+            );
+            const fd = new FormData();
+            fd.append("file", photoFile);
+            fd.append("productId", String(p.id));
+            fd.append("field", item.field);
+            const res = await fetch("/api/admin/products/photo", {
+              method: "POST",
+              body: fd,
+            });
+            if (res.ok) uploadedPhotos += 1;
+            else skippedPhotos += 1;
+          } catch {
+            skippedPhotos += 1;
+          }
         }
       }
 

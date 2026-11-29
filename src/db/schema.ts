@@ -132,6 +132,7 @@ export const products = pgTable("products", {
   active: boolean("active").notNull().default(true),
   ringSizes: jsonb("ring_sizes").$type<string[] | null>(),
   ringOtherSize: boolean("ring_other_size").notNull().default(true),
+  coverPhotoKey: text("cover_photo_key"),
   photoKey: text("photo_key"),
   createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { mode: "date" }).notNull().defaultNow(),

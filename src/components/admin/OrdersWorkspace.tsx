@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { Search } from "lucide-react";
+import { Gem, Search } from "lucide-react";
 import { formatMYR, ORDER_STATUS_META } from "@/lib/format";
 import { hapticTap } from "@/lib/haptics";
 import { useLocale } from "./LocaleProvider";
@@ -149,6 +149,53 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                   </div>
                 </div>
 
+                {/* Ordered Product Images & Variant Info */}
+                {order.lines.length > 0 && (
+                  <div className="space-y-1.5 rounded-xl border border-zinc-100 bg-zinc-50/70 p-2.5">
+                    {order.lines.slice(0, 2).map((line) => (
+                      <div
+                        key={line.id}
+                        className="flex items-center gap-2.5 text-xs"
+                      >
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-white">
+                          {line.photoKey ? (
+                            <img
+                              src={`/api/admin/products/photo?key=${encodeURIComponent(line.photoKey)}`}
+                              alt={line.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <Gem className="h-3.5 w-3.5 text-zinc-300" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium text-zinc-900">
+                            {line.name} · {line.spec} × {line.qty}
+                          </p>
+                          {(line.ringSize ||
+                            line.customSize ||
+                            line.customColor) && (
+                            <p className="truncate text-[11px] text-zinc-500">
+                              {[
+                                line.ringSize ? `#${line.ringSize}` : "",
+                                line.customSize,
+                                line.customColor,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                    {order.lines.length > 2 && (
+                      <p className="pl-11 text-[11px] font-medium text-zinc-500">
+                        +{order.lines.length - 2} more
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <MotionButton
                   type="button"
                   variant="primary"
@@ -193,13 +240,36 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                   return (
                     <tr key={order.id} className="hover:bg-zinc-50/70">
                       <td className="px-4 py-3.5">
-                        <p className="font-semibold text-zinc-900">
-                          {order.code}
-                        </p>
-                        <p className="text-xs text-zinc-500">
-                          {order.orderDate}
-                          {order.batch ? ` · ${order.batch}` : ""}
-                        </p>
+                        <div className="flex items-center gap-2.5">
+                          {order.lines[0]?.photoKey ? (
+                            <img
+                              src={`/api/admin/products/photo?key=${encodeURIComponent(order.lines[0].photoKey)}`}
+                              alt={order.lines[0].name}
+                              className="h-9 w-9 shrink-0 rounded-lg border border-zinc-200 object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50">
+                              <Gem className="h-3.5 w-3.5 text-zinc-300" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-semibold text-zinc-900">
+                              {order.code}
+                            </p>
+                            <p className="max-w-[200px] truncate text-xs text-zinc-500">
+                              {order.lines[0]
+                                ? `${order.lines[0].name} · ${order.lines[0].spec}`
+                                : order.orderDate}
+                              {order.lines.length > 1
+                                ? ` +${order.lines.length - 1}`
+                                : ""}
+                            </p>
+                            <p className="text-[11px] text-zinc-400">
+                              {order.orderDate}
+                              {order.batch ? ` · ${order.batch}` : ""}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-4 py-3.5">
                         <p className="font-medium text-zinc-900">

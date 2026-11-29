@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ExternalLink,
   FileText,
+  Gem,
   Trash2,
   Truck,
   Upload,
@@ -61,6 +62,7 @@ export interface AdminOrderRecord {
     customSize: string;
     customColor: string;
     customFeeCents: number;
+    photoKey: string | null;
   }>;
 }
 
@@ -331,27 +333,40 @@ export function OrderInspectionDrawer({
               <div className="divide-y divide-zinc-100">
                 {order.lines.map((line) => (
                   <div key={line.id} className="py-2.5 first:pt-0 last:pb-0">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-medium text-zinc-900">
-                          {line.name} · {line.spec}
-                        </p>
-                        <p className="text-xs text-zinc-500">
-                          Qty: {line.qty} (Ordered: {line.bought})
-                          {line.ringSize ? ` · Size ${line.ringSize}` : ""}
-                          {line.customSize ? ` · Custom: ${line.customSize}` : ""}
-                          {line.customColor ? ` · Color: ${line.customColor}` : ""}
-                          {line.customFeeCents > 0
-                            ? ` (+${formatMYR(line.customFeeCents)})`
-                            : ""}
-                        </p>
-                        <p className="text-xs text-zinc-400">
-                          Factory cost:{" "}
-                          {formatCost(line.costCents, line.costCurrency)}
-                          {line.supplier ? ` · ${line.supplier}` : ""}
-                        </p>
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
+                          {line.photoKey ? (
+                            <img
+                              src={`/api/admin/products/photo?key=${encodeURIComponent(line.photoKey)}`}
+                              alt={line.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <Gem className="h-4 w-4 text-zinc-300" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-zinc-900">
+                            {line.name} · {line.spec}
+                          </p>
+                          <p className="text-xs text-zinc-500">
+                            Qty: {line.qty} (Ordered: {line.bought})
+                            {line.ringSize ? ` · Size ${line.ringSize}` : ""}
+                            {line.customSize ? ` · Custom: ${line.customSize}` : ""}
+                            {line.customColor ? ` · Color: ${line.customColor}` : ""}
+                            {line.customFeeCents > 0
+                              ? ` (+${formatMYR(line.customFeeCents)})`
+                              : ""}
+                          </p>
+                          <p className="text-xs text-zinc-400">
+                            Factory cost:{" "}
+                            {formatCost(line.costCents, line.costCurrency)}
+                            {line.supplier ? ` · ${line.supplier}` : ""}
+                          </p>
+                        </div>
                       </div>
-                      <p className="text-sm font-semibold text-zinc-900">
+                      <p className="shrink-0 text-sm font-semibold text-zinc-900">
                         {formatMYR(line.priceCents * line.qty + line.customFeeCents)}
                       </p>
                     </div>
