@@ -39,6 +39,8 @@ interface ProductRow {
   id: string;
   name: string;
   spec: string;
+  productType: string;
+  caratSize: string;
   supplier: string;
   category: string;
   salesCategory: string;
@@ -51,6 +53,7 @@ interface ProductRow {
   ringSizes: string[] | null;
   ringOtherSize: boolean;
   coverPhotoKey: string | null;
+  coverPhotoKeys: string[] | null;
   photoKey: string | null;
 }
 
@@ -61,11 +64,20 @@ interface CategoryRow {
   description: string;
 }
 
+interface ProductPhotoItem {
+  uid: string;
+  key?: string;
+  file?: File;
+  preview: string;
+}
+
 interface ProductGroup {
   name: string;
   category: string;
+  productType: "STANDARD" | "RING";
   productNotes: string;
   coverPhotoKey: string | null;
+  coverPhotoKeys: string[];
   standalone: ProductRow | null;
   variants: ProductRow[];
 }
@@ -73,6 +85,7 @@ interface ProductGroup {
 interface VariantDraft {
   uid: string;
   spec: string;
+  caratSize: string;
   supplier: string;
   costCurrency: string;
   costAmount: string;
@@ -90,6 +103,7 @@ function emptyVariantDraft(): VariantDraft {
   return {
     uid: crypto.randomUUID(),
     spec: "",
+    caratSize: "",
     supplier: "",
     costCurrency: "CNY",
     costAmount: "0",
@@ -102,6 +116,130 @@ function emptyVariantDraft(): VariantDraft {
     file: null,
     preview: null,
   };
+}
+
+function detectRingType(categoryName: string): "STANDARD" | "RING" {
+  return /ring|戒/i.test(categoryName) ? "RING" : "STANDARD";
+}
+
+function resolveGroupGallery(p: ProductRow): string[] {
+  const arr = (p.coverPhotoKeys ?? []).filter(Boolean);
+  if (arr.length > 0) return arr;
+  return p.coverPhotoKey ? [p.coverPhotoKey] : [];
+}
+
+function ProductGalleryEditor({
+  items,
+  label,
+  addLabel,
+  onPickFiles,
+  onRemove,
+}: {
+  items: ProductPhotoItem[];
+  label: string;
+  addLabel: string;
+  onPickFiles: (files: File[]) => void;
+  onRemove: (uid: string) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <span className="block text-xs font-medium text-zinc-700">{label}</span>
+      <div className="flex flex-wrap items-center gap-2.5">
+        {items.map((item, idx) => (
+          <div
+            key={item.uid}
+            className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50 sm:h-20 sm:w-20"
+          >
+            <img
+              src={item.preview}
+              alt={`Product photo ${idx + 1}`}
+              className="h-full w-full object-cover"
+            />
+            {idx === 0 && (
+              <span className="absolute bottom-1 left-1 rounded bg-zinc-900/80 px-1 py-0.5 text-[9px] font-semibold text-white">
+                #1
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => onRemove(item.uid)}
+              aria-label={`Remove photo ${idx + 1}`}
+              className="absolute right-1 top-1 rounded-full bg-zinc-950/75 p-0.5 text-white hover:bg-rose-600"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        ))}
+        <label className="flex h-16 w-20 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-2 text-center text-[11px] font-medium text-zinc-600 hover:border-zinc-400 hover:bg-zinc-100 sm:h-20 sm:w-24">
+          <Camera className="h-4 w-4 text-zinc-500" />
+          <span className="leading-tight">{addLabel}</span>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              if (files.length > 0) onPickFiles(files);
+            }}
+          />
+        </label>
+      </div>
+    </div>
+  );
+}
+
+function ProductTypeToggle({
+  value,
+  onChange,
+  label,
+  standardLabel,
+  ringLabel,
+}: {
+  value: "STANDARD" | "RING";
+  onChange: (next: "STANDARD" | "RING") => void;
+  label: string;
+  standardLabel: string;
+  ringLabel: string;
+}) {
+  return (
+    <div className="block">
+      <span className="mb-1 block text-xs font-medium text-zinc-700">
+        {label}
+      </span>
+      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-zinc-200 bg-zinc-100/80 p-1">
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            onChange("STANDARD");
+          }}
+          className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+            value === "STANDARD"
+              ? "bg-white text-zinc-900 shadow-sm"
+              : "text-zinc-600 hover:text-zinc-900"
+          }`}
+        >
+          {standardLabel}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            onChange("RING");
+          }}
+          className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+            value === "RING"
+              ? "bg-white text-zinc-900 shadow-sm"
+              : "text-zinc-600 hover:text-zinc-900"
+          }`}
+        >
+          {ringLabel}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function CategorySelectField({
@@ -177,9 +315,11 @@ export function ProductsManager({
   const [createProductOpen, setCreateProductOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("");
+  const [newProductType, setNewProductType] = useState<"STANDARD" | "RING">(
+    "STANDARD"
+  );
   const [newProductNotes, setNewProductNotes] = useState("");
-  const [newCoverFile, setNewCoverFile] = useState<File | null>(null);
-  const [newCoverPreview, setNewCoverPreview] = useState<string | null>(null);
+  const [newGallery, setNewGallery] = useState<ProductPhotoItem[]>([]);
   const [createHasVariants, setCreateHasVariants] = useState(false);
   const [newStandalone, setNewStandalone] = useState<VariantDraft>(
     emptyVariantDraft()
@@ -201,12 +341,12 @@ export function ProductsManager({
   const [editingGroup, setEditingGroup] = useState<ProductGroup | null>(null);
   const [groupName, setGroupName] = useState("");
   const [groupCategory, setGroupCategory] = useState("");
-  const [groupNotes, setGroupNotes] = useState("");
-  const [groupCoverFile, setGroupCoverFile] = useState<File | null>(null);
-  const [groupCoverPreview, setGroupCoverPreview] = useState<string | null>(
-    null
+  const [editProductType, setEditProductType] = useState<"STANDARD" | "RING">(
+    "STANDARD"
   );
-  const [removeGroupCover, setRemoveGroupCover] = useState(false);
+  const [groupNotes, setGroupNotes] = useState("");
+  const [editGallery, setEditGallery] = useState<ProductPhotoItem[]>([]);
+  const [editStandaloneCarat, setEditStandaloneCarat] = useState("");
   const [editStandaloneSupplier, setEditStandaloneSupplier] = useState("");
   const [editStandaloneCurrency, setEditStandaloneCurrency] = useState("CNY");
   const [editStandaloneCost, setEditStandaloneCost] = useState("0");
@@ -219,6 +359,7 @@ export function ProductsManager({
   // 4. Edit Existing Variant Modal (Spec, Cost, Price, Sizes, Variant Photo, Active)
   const [editingVariant, setEditingVariant] = useState<ProductRow | null>(null);
   const [vSpec, setVSpec] = useState("");
+  const [vCaratSize, setVCaratSize] = useState("");
   const [vSupplier, setVSupplier] = useState("");
   const [vCostCurrency, setVCostCurrency] = useState("CNY");
   const [vCostAmount, setVCostAmount] = useState("0");
@@ -234,19 +375,24 @@ export function ProductsManager({
   // 5. Product Summary / Details Modal (tracked by name so it refreshes live)
   const [summaryGroupName, setSummaryGroupName] = useState<string | null>(null);
 
-  // 6. Cropper & Lightbox
-  const [cropTarget, setCropTarget] = useState<{
-    file: File;
-    purpose:
-      | { kind: "new-cover" }
-      | { kind: "new-variant"; uid: string }
-      | { kind: "single-variant" }
-      | { kind: "edit-group-cover" }
-      | { kind: "edit-variant" };
-  } | null>(null);
+  // 6. Cropper queue & Lightbox
+  const [cropQueue, setCropQueue] = useState<
+    Array<{
+      file: File;
+      purpose:
+        | { kind: "new-gallery" }
+        | { kind: "edit-gallery" }
+        | { kind: "new-variant"; uid: string }
+        | { kind: "single-variant" }
+        | { kind: "edit-variant" };
+    }>
+  >([]);
+  const cropTarget = cropQueue[0] ?? null;
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [enlargedImage, setEnlargedImage] = useState<{
     src: string;
+    images?: string[];
+    initialIndex?: number;
     title: string;
     subtitle?: string;
   } | null>(null);
@@ -268,7 +414,7 @@ export function ProductsManager({
       if (currencyFilter !== "ALL" && p.costCurrency !== currencyFilter)
         return false;
       if (!q) return true;
-      return [p.name, p.spec, p.supplier, cat]
+      return [p.name, p.spec, p.caratSize, p.supplier, cat]
         .join(" ")
         .toLowerCase()
         .includes(q);
@@ -280,19 +426,30 @@ export function ProductsManager({
 
     for (const p of filteredProducts) {
       const cat = (p.category || p.salesCategory || "").trim();
+      const gallery = resolveGroupGallery(p);
+      const pType: "STANDARD" | "RING" =
+        p.productType === "RING" || detectRingType(cat) === "RING"
+          ? "RING"
+          : "STANDARD";
       if (!map.has(p.name)) {
         map.set(p.name, {
           name: p.name,
           category: cat,
+          productType: pType,
           productNotes: p.productNotes || "",
-          coverPhotoKey: p.coverPhotoKey,
+          coverPhotoKey: gallery[0] ?? null,
+          coverPhotoKeys: gallery,
           standalone: null,
           variants: [],
         });
       }
       const group = map.get(p.name)!;
-      if (!group.coverPhotoKey && p.coverPhotoKey) {
-        group.coverPhotoKey = p.coverPhotoKey;
+      if (p.productType === "RING") {
+        group.productType = "RING";
+      }
+      if (group.coverPhotoKeys.length === 0 && gallery.length > 0) {
+        group.coverPhotoKeys = gallery;
+        group.coverPhotoKey = gallery[0] ?? null;
       }
       if (!group.productNotes && p.productNotes) {
         group.productNotes = p.productNotes;
@@ -334,13 +491,22 @@ export function ProductsManager({
     return data.key as string;
   }
 
+  function revokeBlobPreviews(items: ProductPhotoItem[]) {
+    for (const item of items) {
+      if (item.file && item.preview.startsWith("blob:")) {
+        URL.revokeObjectURL(item.preview);
+      }
+    }
+  }
+
   function openCreateProductModal() {
+    const defaultCat = categories[0]?.name ?? "";
     setNewName("");
-    setNewCategory(categories[0]?.name ?? "");
+    setNewCategory(defaultCat);
+    setNewProductType(detectRingType(defaultCat));
     setNewProductNotes("");
-    setNewCoverFile(null);
-    if (newCoverPreview) URL.revokeObjectURL(newCoverPreview);
-    setNewCoverPreview(null);
+    revokeBlobPreviews(newGallery);
+    setNewGallery([]);
     setCreateHasVariants(false);
     setNewStandalone(emptyVariantDraft());
     setNewVariants([emptyVariantDraft()]);
@@ -365,13 +531,19 @@ export function ProductsManager({
     setEditingGroup(group);
     setGroupName(group.name);
     setGroupCategory(group.category);
+    setEditProductType(group.productType);
     setGroupNotes(group.productNotes);
-    setGroupCoverFile(null);
-    setRemoveGroupCover(false);
-    if (groupCoverPreview) URL.revokeObjectURL(groupCoverPreview);
-    setGroupCoverPreview(null);
+    revokeBlobPreviews(editGallery);
+    setEditGallery(
+      group.coverPhotoKeys.map((key) => ({
+        uid: crypto.randomUUID(),
+        key,
+        preview: `/api/admin/products/photo?key=${encodeURIComponent(key)}`,
+      }))
+    );
     if (group.variants.length === 0 && group.standalone) {
       const s = group.standalone;
+      setEditStandaloneCarat(s.caratSize || "");
       setEditStandaloneSupplier(s.supplier);
       setEditStandaloneCurrency(s.costCurrency || "CNY");
       setEditStandaloneCost((s.costCents / 100).toFixed(2));
@@ -386,6 +558,7 @@ export function ProductsManager({
   function openEditVariantModal(v: ProductRow) {
     setEditingVariant(v);
     setVSpec(v.spec);
+    setVCaratSize(v.caratSize || "");
     setVSupplier(v.supplier);
     setVCostCurrency(v.costCurrency || "CNY");
     setVCostAmount((v.costCents / 100).toFixed(2));
@@ -401,15 +574,22 @@ export function ProductsManager({
     setPhotoError(null);
   }
 
+  async function resolveGalleryKeys(items: ProductPhotoItem[]) {
+    return Promise.all(
+      items.map(async (item) => {
+        if (item.file) return uploadCroppedPhoto(item.file);
+        return item.key ?? "";
+      })
+    ).then((keys) => keys.filter(Boolean));
+  }
+
   function handleCreateProductSubmit(e: React.FormEvent) {
     e.preventDefault();
     setPhotoError(null);
     startTransition(async () => {
       try {
-        let coverPhotoKey: string | null = null;
-        if (newCoverFile) {
-          coverPhotoKey = await uploadCroppedPhoto(newCoverFile);
-        }
+        const coverPhotoKeys = await resolveGalleryKeys(newGallery);
+        const coverPhotoKey = coverPhotoKeys[0] ?? null;
 
         if (createHasVariants) {
           const preparedVariants = await Promise.all(
@@ -420,14 +600,17 @@ export function ProductsManager({
               }
               return {
                 spec: v.spec,
+                caratSize: newProductType === "RING" ? v.caratSize : "",
                 supplier: v.supplier,
                 costAmount: v.costAmount || "0",
                 costCurrency: v.costCurrency,
                 priceMYR: v.priceMYR || "0",
                 specNotes: v.specNotes,
                 photoKey,
-                sizeOptions: v.sizeOptions,
-                allowOtherSize: v.allowOtherSize,
+                sizeOptions:
+                  newProductType === "RING" ? v.sizeOptions : [],
+                allowOtherSize:
+                  newProductType === "RING" ? v.allowOtherSize : false,
                 active: v.active,
               };
             })
@@ -436,24 +619,32 @@ export function ProductsManager({
           await createProductWithVariantsAction({
             name: newName,
             category: newCategory,
+            productType: newProductType,
             productNotes: newProductNotes,
             coverPhotoKey,
+            coverPhotoKeys,
             variants: preparedVariants,
           });
         } else {
           await createProductWithVariantsAction({
             name: newName,
             category: newCategory,
+            productType: newProductType,
             productNotes: newProductNotes,
             coverPhotoKey,
+            coverPhotoKeys,
             variants: [],
             standalone: {
+              caratSize:
+                newProductType === "RING" ? newStandalone.caratSize : "",
               supplier: newStandalone.supplier,
               costAmount: newStandalone.costAmount || "0",
               costCurrency: newStandalone.costCurrency,
               priceMYR: newStandalone.priceMYR || "0",
-              sizeOptions: newStandalone.sizeOptions,
-              allowOtherSize: newStandalone.allowOtherSize,
+              sizeOptions:
+                newProductType === "RING" ? newStandalone.sizeOptions : [],
+              allowOtherSize:
+                newProductType === "RING" ? newStandalone.allowOtherSize : false,
               active: newStandalone.active,
             },
           });
@@ -475,6 +666,7 @@ export function ProductsManager({
     e.preventDefault();
     if (!addVariantTarget) return;
     setPhotoError(null);
+    const isRing = addVariantTarget.productType === "RING";
     startTransition(async () => {
       try {
         let photoKey: string | null = null;
@@ -484,6 +676,8 @@ export function ProductsManager({
         await upsertProductAction({
           name: addVariantTarget.name,
           spec: singleVariant.spec,
+          productType: addVariantTarget.productType,
+          caratSize: isRing ? singleVariant.caratSize : "",
           supplier: singleVariant.supplier,
           category: addVariantTarget.category,
           salesCategory: addVariantTarget.category,
@@ -491,11 +685,12 @@ export function ProductsManager({
           costCurrency: singleVariant.costCurrency,
           priceMYR: singleVariant.priceMYR || "0",
           active: singleVariant.active,
-          sizeOptions: singleVariant.sizeOptions,
-          allowOtherSize: singleVariant.allowOtherSize,
+          sizeOptions: isRing ? singleVariant.sizeOptions : [],
+          allowOtherSize: isRing ? singleVariant.allowOtherSize : false,
           productNotes: addVariantTarget.productNotes,
           specNotes: singleVariant.specNotes,
           coverPhotoKey: addVariantTarget.coverPhotoKey,
+          coverPhotoKeys: addVariantTarget.coverPhotoKeys,
           photoKey,
           promoteStandaloneSpec: promoteStandaloneSpec.trim() || undefined,
         });
@@ -517,22 +712,22 @@ export function ProductsManager({
     setPhotoError(null);
     startTransition(async () => {
       try {
-        let coverPhotoKey: string | null = removeGroupCover
-          ? null
-          : editingGroup.coverPhotoKey;
-        if (groupCoverFile) {
-          coverPhotoKey = await uploadCroppedPhoto(groupCoverFile);
-        }
+        const coverPhotoKeys = await resolveGalleryKeys(editGallery);
+        const coverPhotoKey = coverPhotoKeys[0] ?? null;
         const standaloneUpdate =
           editingGroup.variants.length === 0 && editingGroup.standalone
             ? {
                 id: editingGroup.standalone.id,
+                caratSize:
+                  editProductType === "RING" ? editStandaloneCarat : "",
                 supplier: editStandaloneSupplier,
                 costCurrency: editStandaloneCurrency,
                 costAmount: editStandaloneCost || "0",
                 priceMYR: editStandalonePrice || "0",
-                sizeOptions: editStandaloneSizes,
-                allowOtherSize: editStandaloneAllowOther,
+                sizeOptions:
+                  editProductType === "RING" ? editStandaloneSizes : [],
+                allowOtherSize:
+                  editProductType === "RING" ? editStandaloneAllowOther : false,
                 active: editStandaloneActive,
               }
             : undefined;
@@ -540,8 +735,10 @@ export function ProductsManager({
           previousName: editingGroup.name,
           name: groupName,
           category: groupCategory,
+          productType: editProductType,
           productNotes: groupNotes,
           coverPhotoKey,
+          coverPhotoKeys,
           standalone: standaloneUpdate,
         });
         if (summaryGroupName === editingGroup.name) {
@@ -563,6 +760,9 @@ export function ProductsManager({
     e.preventDefault();
     if (!editingVariant) return;
     setPhotoError(null);
+    const isRing =
+      editingVariant.productType === "RING" ||
+      detectRingType(editingVariant.category) === "RING";
     startTransition(async () => {
       try {
         let photoKey: string | null = removeVPhoto
@@ -578,6 +778,8 @@ export function ProductsManager({
           id: editingVariant.id,
           name: editingVariant.name,
           spec: vSpec,
+          productType: isRing ? "RING" : "STANDARD",
+          caratSize: isRing ? vCaratSize : "",
           supplier: vSupplier,
           category: editingVariant.category,
           salesCategory: editingVariant.salesCategory || editingVariant.category,
@@ -585,8 +787,8 @@ export function ProductsManager({
           costCurrency: vCostCurrency,
           priceMYR: vPriceMYR || "0",
           active: vActive,
-          sizeOptions: vSizes,
-          allowOtherSize: vAllowOther,
+          sizeOptions: isRing ? vSizes : [],
+          allowOtherSize: isRing ? vAllowOther : false,
           specNotes: vSpecNotes,
           photoKey,
         });
@@ -717,14 +919,20 @@ export function ProductsManager({
               >
                 <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
+                    <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
                       {group.coverPhotoKey ? (
                         <button
                           type="button"
                           onClick={() => {
                             hapticTap();
+                            const imgs = group.coverPhotoKeys.map(
+                              (k) =>
+                                `/api/admin/products/photo?key=${encodeURIComponent(k)}`
+                            );
                             setEnlargedImage({
-                              src: `/api/admin/products/photo?key=${encodeURIComponent(group.coverPhotoKey!)}`,
+                              src: imgs[0],
+                              images: imgs,
+                              initialIndex: 0,
                               title: group.name,
                               subtitle: group.category || undefined,
                             });
@@ -737,6 +945,11 @@ export function ProductsManager({
                             alt={group.name}
                             className="h-full w-full object-cover"
                           />
+                          {group.coverPhotoKeys.length > 1 && (
+                            <span className="absolute bottom-0.5 right-0.5 rounded bg-zinc-950/75 px-1 text-[9px] font-semibold text-white">
+                              +{group.coverPhotoKeys.length - 1}
+                            </span>
+                          )}
                         </button>
                       ) : (
                         <Gem className="h-5 w-5 text-zinc-300" />
@@ -838,57 +1051,30 @@ export function ProductsManager({
           </div>
 
           <div className="space-y-4">
-            {/* Product Cover Photo */}
-            <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50 sm:h-20 sm:w-20">
-                {newCoverPreview ? (
-                  <img
-                    src={newCoverPreview}
-                    alt="Cover preview"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <Gem className="h-6 w-6 text-zinc-300" />
-                )}
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
-                    <Camera className="h-3.5 w-3.5" />
-                    {newCoverPreview
-                      ? t.products.changeCrop
-                      : t.products.uploadCrop}
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = "";
-                        if (file)
-                          setCropTarget({ file, purpose: { kind: "new-cover" } });
-                      }}
-                    />
-                  </label>
-                  {newCoverPreview && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNewCoverFile(null);
-                        URL.revokeObjectURL(newCoverPreview);
-                        setNewCoverPreview(null);
-                      }}
-                      className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100"
-                    >
-                      {t.products.removePhoto}
-                    </button>
-                  )}
-                </div>
-                <p className="mt-1 text-[11px] text-zinc-500">
-                  {t.products.coverPhotoLabel} · {t.products.cropHint}
-                </p>
-              </div>
-            </div>
+            {/* Multiple Product Photos */}
+            <ProductGalleryEditor
+              items={newGallery}
+              label={t.products.productPhotosLabel}
+              addLabel={t.products.addPhotoBtn}
+              onPickFiles={(files) =>
+                setCropQueue((prev) => [
+                  ...prev,
+                  ...files.map((file) => ({
+                    file,
+                    purpose: { kind: "new-gallery" as const },
+                  })),
+                ])
+              }
+              onRemove={(uid) =>
+                setNewGallery((prev) => {
+                  const target = prev.find((p) => p.uid === uid);
+                  if (target?.file && target.preview.startsWith("blob:")) {
+                    URL.revokeObjectURL(target.preview);
+                  }
+                  return prev.filter((p) => p.uid !== uid);
+                })
+              }
+            />
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="block">
@@ -905,13 +1091,25 @@ export function ProductsManager({
               </label>
               <CategorySelectField
                 value={newCategory}
-                onChange={setNewCategory}
+                onChange={(nextCat) => {
+                  setNewCategory(nextCat);
+                  setNewProductType(detectRingType(nextCat));
+                }}
                 categories={categories}
                 label={t.products.fields.categoryLabel}
                 selectPrompt={t.products.selectCategory}
                 manageLabel={t.products.manageCategories}
                 emptyHint={t.products.noCategoriesHint}
               />
+              <div className="sm:col-span-2">
+                <ProductTypeToggle
+                  value={newProductType}
+                  onChange={setNewProductType}
+                  label={t.products.productTypeLabel}
+                  standardLabel={t.products.typeStandard}
+                  ringLabel={t.products.typeRing}
+                />
+              </div>
               <label className="block sm:col-span-2">
                 <span className="mb-1 block text-xs font-medium text-zinc-700">
                   {t.products.productNotesLabel}
@@ -960,6 +1158,25 @@ export function ProductsManager({
             {!createHasVariants ? (
               <div className="space-y-3 rounded-2xl border border-zinc-200 bg-zinc-50/60 p-4">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {newProductType === "RING" && (
+                    <label className="block sm:col-span-2">
+                      <span className="mb-1 block text-xs font-medium text-zinc-700">
+                        {t.products.caratLabel}
+                      </span>
+                      <input
+                        value={newStandalone.caratSize}
+                        onChange={(e) =>
+                          setNewStandalone((p) => ({
+                            ...p,
+                            caratSize: e.target.value,
+                          }))
+                        }
+                        placeholder={t.products.caratPlaceholder}
+                        className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm"
+                      />
+                    </label>
+                  )}
+
                   <div className="block">
                     <span className="mb-1 block text-xs font-medium text-zinc-700">
                       {t.products.fields.costLabel}
@@ -1034,16 +1251,18 @@ export function ProductsManager({
                   </label>
                 </div>
 
-                <SizeOptionsEditor
-                  sizes={newStandalone.sizeOptions}
-                  allowOther={newStandalone.allowOtherSize}
-                  onChangeSizes={(next) =>
-                    setNewStandalone((p) => ({ ...p, sizeOptions: next }))
-                  }
-                  onChangeAllowOther={(next) =>
-                    setNewStandalone((p) => ({ ...p, allowOtherSize: next }))
-                  }
-                />
+                {newProductType === "RING" && (
+                  <SizeOptionsEditor
+                    sizes={newStandalone.sizeOptions}
+                    allowOther={newStandalone.allowOtherSize}
+                    onChangeSizes={(next) =>
+                      setNewStandalone((p) => ({ ...p, sizeOptions: next }))
+                    }
+                    onChangeAllowOther={(next) =>
+                      setNewStandalone((p) => ({ ...p, allowOtherSize: next }))
+                    }
+                  />
+                )}
 
                 <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700">
                   <input
@@ -1087,12 +1306,39 @@ export function ProductsManager({
                     </div>
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <label className="block sm:col-span-2">
+                      {newProductType === "RING" && (
+                        <label className="block">
+                          <span className="mb-1 block text-xs font-medium text-zinc-700">
+                            {t.products.caratLabel}
+                          </span>
+                          <input
+                            required={!variant.spec.trim()}
+                            value={variant.caratSize}
+                            onChange={(e) =>
+                              setNewVariants((prev) =>
+                                prev.map((item) =>
+                                  item.uid === variant.uid
+                                    ? { ...item, caratSize: e.target.value }
+                                    : item
+                                )
+                              )
+                            }
+                            placeholder={t.products.caratPlaceholder}
+                            className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm"
+                          />
+                        </label>
+                      )}
+
+                      <label
+                        className={`block ${
+                          newProductType === "RING" ? "" : "sm:col-span-2"
+                        }`}
+                      >
                         <span className="mb-1 block text-xs font-medium text-zinc-700">
                           {t.products.fields.specLabel}
                         </span>
                         <input
-                          required
+                          required={newProductType !== "RING" || !variant.caratSize.trim()}
                           value={variant.spec}
                           onChange={(e) =>
                             setNewVariants((prev) =>
@@ -1214,28 +1460,30 @@ export function ProductsManager({
                       </label>
                     </div>
 
-                    <SizeOptionsEditor
-                      sizes={variant.sizeOptions}
-                      allowOther={variant.allowOtherSize}
-                      onChangeSizes={(next) =>
-                        setNewVariants((prev) =>
-                          prev.map((item) =>
-                            item.uid === variant.uid
-                              ? { ...item, sizeOptions: next }
-                              : item
+                    {newProductType === "RING" && (
+                      <SizeOptionsEditor
+                        sizes={variant.sizeOptions}
+                        allowOther={variant.allowOtherSize}
+                        onChangeSizes={(next) =>
+                          setNewVariants((prev) =>
+                            prev.map((item) =>
+                              item.uid === variant.uid
+                                ? { ...item, sizeOptions: next }
+                                : item
+                            )
                           )
-                        )
-                      }
-                      onChangeAllowOther={(next) =>
-                        setNewVariants((prev) =>
-                          prev.map((item) =>
-                            item.uid === variant.uid
-                              ? { ...item, allowOtherSize: next }
-                              : item
+                        }
+                        onChangeAllowOther={(next) =>
+                          setNewVariants((prev) =>
+                            prev.map((item) =>
+                              item.uid === variant.uid
+                                ? { ...item, allowOtherSize: next }
+                                : item
+                            )
                           )
-                        )
-                      }
-                    />
+                        }
+                      />
+                    )}
 
                     {/* Collapsible Per-Variant Photo (1:1, optional, never inherited) */}
                     <div>
@@ -1288,13 +1536,16 @@ export function ProductsManager({
                                 const file = e.target.files?.[0];
                                 e.target.value = "";
                                 if (file)
-                                  setCropTarget({
-                                    file,
-                                    purpose: {
-                                      kind: "new-variant",
-                                      uid: variant.uid,
+                                  setCropQueue((prev) => [
+                                    ...prev,
+                                    {
+                                      file,
+                                      purpose: {
+                                        kind: "new-variant",
+                                        uid: variant.uid,
+                                      },
                                     },
-                                  });
+                                  ]);
                               }}
                             />
                           </label>
@@ -1405,47 +1656,93 @@ export function ProductsManager({
               </div>
             </div>
 
-            <div className="flex items-start gap-4 rounded-2xl border border-zinc-200 bg-zinc-50/60 p-4">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-white">
-                {summaryGroup.coverPhotoKey ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      hapticTap();
-                      setEnlargedImage({
-                        src: `/api/admin/products/photo?key=${encodeURIComponent(summaryGroup.coverPhotoKey!)}`,
-                        title: summaryGroup.name,
-                        subtitle: summaryGroup.category || undefined,
-                      });
-                    }}
-                    className="h-full w-full cursor-zoom-in"
-                  >
-                    <img
-                      src={`/api/admin/products/photo?key=${encodeURIComponent(summaryGroup.coverPhotoKey)}`}
-                      alt={summaryGroup.name}
-                      className="h-full w-full object-cover"
-                    />
-                  </button>
-                ) : (
-                  <Gem className="h-6 w-6 text-zinc-300" />
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-lg font-bold text-zinc-900">
-                  {summaryGroup.name}
-                </h3>
-                <p className="mt-0.5 text-xs text-zinc-500">
-                  {summaryGroup.category || "—"} ·{" "}
-                  {summaryGroup.variants.length === 0
-                    ? t.products.noVariantsBadge
-                    : `${summaryGroup.variants.length} ${t.products.variantsCount}`}
-                </p>
-                {summaryGroup.productNotes && (
-                  <p className="mt-2 text-xs leading-relaxed text-zinc-700">
-                    {summaryGroup.productNotes}
+            <div className="space-y-3 rounded-2xl border border-zinc-200 bg-zinc-50/60 p-4">
+              <div className="flex items-start gap-4">
+                <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-white">
+                  {summaryGroup.coverPhotoKey ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hapticTap();
+                        const imgs = summaryGroup.coverPhotoKeys.map(
+                          (k) =>
+                            `/api/admin/products/photo?key=${encodeURIComponent(k)}`
+                        );
+                        setEnlargedImage({
+                          src: imgs[0],
+                          images: imgs,
+                          initialIndex: 0,
+                          title: summaryGroup.name,
+                          subtitle: summaryGroup.category || undefined,
+                        });
+                      }}
+                      className="h-full w-full cursor-zoom-in"
+                    >
+                      <img
+                        src={`/api/admin/products/photo?key=${encodeURIComponent(summaryGroup.coverPhotoKey)}`}
+                        alt={summaryGroup.name}
+                        className="h-full w-full object-cover"
+                      />
+                    </button>
+                  ) : (
+                    <Gem className="h-6 w-6 text-zinc-300" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-lg font-bold text-zinc-900">
+                    {summaryGroup.name}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-zinc-500">
+                    {summaryGroup.category || "—"} ·{" "}
+                    {summaryGroup.productType === "RING"
+                      ? t.products.typeRing
+                      : t.products.typeStandard}{" "}
+                    ·{" "}
+                    {summaryGroup.variants.length === 0
+                      ? t.products.noVariantsBadge
+                      : `${summaryGroup.variants.length} ${t.products.variantsCount}`}
                   </p>
-                )}
+                  {summaryGroup.productNotes && (
+                    <p className="mt-2 text-xs leading-relaxed text-zinc-700">
+                      {summaryGroup.productNotes}
+                    </p>
+                  )}
+                </div>
               </div>
+
+              {summaryGroup.coverPhotoKeys.length > 1 && (
+                <div className="flex gap-2 overflow-x-auto pt-1">
+                  {summaryGroup.coverPhotoKeys.map((key, idx) => {
+                    const imgs = summaryGroup.coverPhotoKeys.map(
+                      (k) =>
+                        `/api/admin/products/photo?key=${encodeURIComponent(k)}`
+                    );
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => {
+                          hapticTap();
+                          setEnlargedImage({
+                            src: imgs[idx],
+                            images: imgs,
+                            initialIndex: idx,
+                            title: summaryGroup.name,
+                            subtitle: summaryGroup.category || undefined,
+                          });
+                        }}
+                        className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-white transition hover:opacity-90"
+                      >
+                        <img
+                          src={imgs[idx]}
+                          alt={`${summaryGroup.name} ${idx + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {summaryGroup.variants.length === 0 ? (
@@ -1461,6 +1758,12 @@ export function ProductsManager({
                           <p className="text-sm font-semibold text-zinc-900">
                             {summaryGroup.standalone.supplier || "—"}
                           </p>
+                          {summaryGroup.productType === "RING" &&
+                            summaryGroup.standalone.caratSize && (
+                              <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
+                                {summaryGroup.standalone.caratSize}
+                              </span>
+                            )}
                           {!summaryGroup.standalone.active && (
                             <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
                               Off
@@ -1479,24 +1782,25 @@ export function ProductsManager({
                       </span>
                     </div>
 
-                    {((summaryGroup.standalone.ringSizes?.length ?? 0) > 0 ||
-                      summaryGroup.standalone.ringOtherSize) && (
-                      <div className="mt-2.5 flex flex-wrap gap-1">
-                        {(summaryGroup.standalone.ringSizes ?? []).map((s) => (
-                          <span
-                            key={s}
-                            className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700"
-                          >
-                            {s}
-                          </span>
-                        ))}
-                        {summaryGroup.standalone.ringOtherSize && (
-                          <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                            {t.manualOrder.otherSize}
-                          </span>
-                        )}
-                      </div>
-                    )}
+                    {summaryGroup.productType === "RING" &&
+                      ((summaryGroup.standalone.ringSizes?.length ?? 0) > 0 ||
+                        summaryGroup.standalone.ringOtherSize) && (
+                        <div className="mt-2.5 flex flex-wrap gap-1">
+                          {(summaryGroup.standalone.ringSizes ?? []).map((s) => (
+                            <span
+                              key={s}
+                              className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700"
+                            >
+                              {s}
+                            </span>
+                          ))}
+                          {summaryGroup.standalone.ringOtherSize && (
+                            <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                              {t.manualOrder.otherSize}
+                            </span>
+                          )}
+                        </div>
+                      )}
                   </div>
                 )}
               </div>
@@ -1540,6 +1844,12 @@ export function ProductsManager({
                               <p className="truncate font-semibold text-zinc-900">
                                 {v.spec}
                               </p>
+                              {summaryGroup.productType === "RING" &&
+                                v.caratSize && (
+                                  <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
+                                    {v.caratSize}
+                                  </span>
+                                )}
                               {!v.active && (
                                 <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
                                   Off
@@ -1579,23 +1889,24 @@ export function ProductsManager({
                         </div>
                       </div>
 
-                      {(sizes.length > 0 || v.ringOtherSize) && (
-                        <div className="mt-2.5 flex flex-wrap gap-1">
-                          {sizes.map((s) => (
-                            <span
-                              key={s}
-                              className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700"
-                            >
-                              {s}
-                            </span>
-                          ))}
-                          {v.ringOtherSize && (
-                            <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                              {t.manualOrder.otherSize}
-                            </span>
-                          )}
-                        </div>
-                      )}
+                      {summaryGroup.productType === "RING" &&
+                        (sizes.length > 0 || v.ringOtherSize) && (
+                          <div className="mt-2.5 flex flex-wrap gap-1">
+                            {sizes.map((s) => (
+                              <span
+                                key={s}
+                                className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700"
+                              >
+                                {s}
+                              </span>
+                            ))}
+                            {v.ringOtherSize && (
+                              <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                                {t.manualOrder.otherSize}
+                              </span>
+                            )}
+                          </div>
+                        )}
 
                       {v.specNotes && (
                         <p className="mt-2 text-xs text-zinc-600">
@@ -1689,10 +2000,13 @@ export function ProductsManager({
                       const file = e.target.files?.[0];
                       e.target.value = "";
                       if (file)
-                        setCropTarget({
-                          file,
-                          purpose: { kind: "single-variant" },
-                        });
+                        setCropQueue((prev) => [
+                          ...prev,
+                          {
+                            file,
+                            purpose: { kind: "single-variant" },
+                          },
+                        ]);
                     }}
                   />
                 </label>
@@ -1703,12 +2017,38 @@ export function ProductsManager({
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="block sm:col-span-2">
+              {addVariantTarget.productType === "RING" && (
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-zinc-700">
+                    {t.products.caratLabel}
+                  </span>
+                  <input
+                    required={!singleVariant.spec.trim()}
+                    value={singleVariant.caratSize}
+                    onChange={(e) =>
+                      setSingleVariant((p) => ({
+                        ...p,
+                        caratSize: e.target.value,
+                      }))
+                    }
+                    placeholder={t.products.caratPlaceholder}
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+                  />
+                </label>
+              )}
+              <label
+                className={`block ${
+                  addVariantTarget.productType === "RING" ? "" : "sm:col-span-2"
+                }`}
+              >
                 <span className="mb-1 block text-xs font-medium text-zinc-700">
                   {t.products.fields.specLabel}
                 </span>
                 <input
-                  required
+                  required={
+                    addVariantTarget.productType !== "RING" ||
+                    !singleVariant.caratSize.trim()
+                  }
                   value={singleVariant.spec}
                   onChange={(e) =>
                     setSingleVariant((p) => ({ ...p, spec: e.target.value }))
@@ -1805,16 +2145,18 @@ export function ProductsManager({
               </label>
             </div>
 
-            <SizeOptionsEditor
-              sizes={singleVariant.sizeOptions}
-              allowOther={singleVariant.allowOtherSize}
-              onChangeSizes={(next) =>
-                setSingleVariant((p) => ({ ...p, sizeOptions: next }))
-              }
-              onChangeAllowOther={(next) =>
-                setSingleVariant((p) => ({ ...p, allowOtherSize: next }))
-              }
-            />
+            {addVariantTarget.productType === "RING" && (
+              <SizeOptionsEditor
+                sizes={singleVariant.sizeOptions}
+                allowOther={singleVariant.allowOtherSize}
+                onChangeSizes={(next) =>
+                  setSingleVariant((p) => ({ ...p, sizeOptions: next }))
+                }
+                onChangeAllowOther={(next) =>
+                  setSingleVariant((p) => ({ ...p, allowOtherSize: next }))
+                }
+              />
+            )}
 
             <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700">
               <input
@@ -1880,65 +2222,29 @@ export function ProductsManager({
               </button>
             </div>
 
-            <div className="flex items-center gap-4">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
-                {groupCoverPreview ? (
-                  <img
-                    src={groupCoverPreview}
-                    alt="Cover preview"
-                    className="h-full w-full object-cover"
-                  />
-                ) : !removeGroupCover && editingGroup.coverPhotoKey ? (
-                  <img
-                    src={`/api/admin/products/photo?key=${encodeURIComponent(editingGroup.coverPhotoKey)}`}
-                    alt={editingGroup.name}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <Gem className="h-6 w-6 text-zinc-300" />
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
-                  <Camera className="h-3.5 w-3.5" />
-                  {(!removeGroupCover && editingGroup.coverPhotoKey) ||
-                  groupCoverPreview
-                    ? t.products.changeCrop
-                    : t.products.uploadCrop}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = "";
-                      if (file) {
-                        setRemoveGroupCover(false);
-                        setCropTarget({
-                          file,
-                          purpose: { kind: "edit-group-cover" },
-                        });
-                      }
-                    }}
-                  />
-                </label>
-                {((!removeGroupCover && editingGroup.coverPhotoKey) ||
-                  groupCoverPreview) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRemoveGroupCover(true);
-                      setGroupCoverFile(null);
-                      if (groupCoverPreview) URL.revokeObjectURL(groupCoverPreview);
-                      setGroupCoverPreview(null);
-                    }}
-                    className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100"
-                  >
-                    {t.products.removePhoto}
-                  </button>
-                )}
-              </div>
-            </div>
+            <ProductGalleryEditor
+              items={editGallery}
+              label={t.products.productPhotosLabel}
+              addLabel={t.products.addPhotoBtn}
+              onPickFiles={(files) =>
+                setCropQueue((prev) => [
+                  ...prev,
+                  ...files.map((file) => ({
+                    file,
+                    purpose: { kind: "edit-gallery" as const },
+                  })),
+                ])
+              }
+              onRemove={(uid) =>
+                setEditGallery((prev) => {
+                  const target = prev.find((p) => p.uid === uid);
+                  if (target?.file && target.preview.startsWith("blob:")) {
+                    URL.revokeObjectURL(target.preview);
+                  }
+                  return prev.filter((p) => p.uid !== uid);
+                })
+              }
+            />
 
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-zinc-700">
@@ -1962,6 +2268,14 @@ export function ProductsManager({
               emptyHint={t.products.noCategoriesHint}
             />
 
+            <ProductTypeToggle
+              value={editProductType}
+              onChange={setEditProductType}
+              label={t.products.productTypeLabel}
+              standardLabel={t.products.typeStandard}
+              ringLabel={t.products.typeRing}
+            />
+
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-zinc-700">
                 {t.products.productNotesLabel}
@@ -1977,6 +2291,19 @@ export function ProductsManager({
             {editingGroup.variants.length === 0 && editingGroup.standalone && (
               <div className="space-y-3 rounded-2xl border border-zinc-200 bg-zinc-50/60 p-4">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {editProductType === "RING" && (
+                    <label className="block sm:col-span-2">
+                      <span className="mb-1 block text-xs font-medium text-zinc-700">
+                        {t.products.caratLabel}
+                      </span>
+                      <input
+                        value={editStandaloneCarat}
+                        onChange={(e) => setEditStandaloneCarat(e.target.value)}
+                        placeholder={t.products.caratPlaceholder}
+                        className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm"
+                      />
+                    </label>
+                  )}
                   <div className="block">
                     <span className="mb-1 block text-xs font-medium text-zinc-700">
                       {t.products.fields.costLabel}
@@ -2032,12 +2359,14 @@ export function ProductsManager({
                   </label>
                 </div>
 
-                <SizeOptionsEditor
-                  sizes={editStandaloneSizes}
-                  allowOther={editStandaloneAllowOther}
-                  onChangeSizes={setEditStandaloneSizes}
-                  onChangeAllowOther={setEditStandaloneAllowOther}
-                />
+                {editProductType === "RING" && (
+                  <SizeOptionsEditor
+                    sizes={editStandaloneSizes}
+                    allowOther={editStandaloneAllowOther}
+                    onChangeSizes={setEditStandaloneSizes}
+                    onChangeAllowOther={setEditStandaloneAllowOther}
+                  />
+                )}
 
                 <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700">
                   <input
@@ -2152,10 +2481,13 @@ export function ProductsManager({
                         e.target.value = "";
                         if (file) {
                           setRemoveVPhoto(false);
-                          setCropTarget({
-                            file,
-                            purpose: { kind: "edit-variant" },
-                          });
+                          setCropQueue((prev) => [
+                            ...prev,
+                            {
+                              file,
+                              purpose: { kind: "edit-variant" },
+                            },
+                          ]);
                         }
                       }}
                     />
@@ -2183,12 +2515,39 @@ export function ProductsManager({
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="block sm:col-span-2">
+              {(editingVariant.productType === "RING" ||
+                detectRingType(editingVariant.category) === "RING") && (
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-zinc-700">
+                    {t.products.caratLabel}
+                  </span>
+                  <input
+                    required={!vSpec.trim()}
+                    value={vCaratSize}
+                    onChange={(e) => setVCaratSize(e.target.value)}
+                    placeholder={t.products.caratPlaceholder}
+                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+                  />
+                </label>
+              )}
+
+              <label
+                className={`block ${
+                  editingVariant.productType === "RING" ||
+                  detectRingType(editingVariant.category) === "RING"
+                    ? ""
+                    : "sm:col-span-2"
+                }`}
+              >
                 <span className="mb-1 block text-xs font-medium text-zinc-700">
                   {t.products.fields.specLabel}
                 </span>
                 <input
-                  required
+                  required={
+                    (editingVariant.productType !== "RING" &&
+                      detectRingType(editingVariant.category) !== "RING") ||
+                    !vCaratSize.trim()
+                  }
                   value={vSpec}
                   onChange={(e) => setVSpec(e.target.value)}
                   className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
@@ -2259,12 +2618,15 @@ export function ProductsManager({
               </label>
             </div>
 
-            <SizeOptionsEditor
-              sizes={vSizes}
-              allowOther={vAllowOther}
-              onChangeSizes={setVSizes}
-              onChangeAllowOther={setVAllowOther}
-            />
+            {(editingVariant.productType === "RING" ||
+              detectRingType(editingVariant.category) === "RING") && (
+              <SizeOptionsEditor
+                sizes={vSizes}
+                allowOther={vAllowOther}
+                onChangeSizes={setVSizes}
+                onChangeAllowOther={setVAllowOther}
+              />
+            )}
 
             <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700">
               <input
@@ -2307,16 +2669,30 @@ export function ProductsManager({
       {cropTarget && (
         <SquareImageCropper
           file={cropTarget.file}
-          onCancel={() => setCropTarget(null)}
+          onCancel={() => setCropQueue((prev) => prev.slice(1))}
           onCropped={(croppedFile, previewUrl) => {
             const purpose = cropTarget.purpose;
-            setCropTarget(null);
+            setCropQueue((prev) => prev.slice(1));
             setPhotoError(null);
 
-            if (purpose.kind === "new-cover") {
-              if (newCoverPreview) URL.revokeObjectURL(newCoverPreview);
-              setNewCoverFile(croppedFile);
-              setNewCoverPreview(previewUrl);
+            if (purpose.kind === "new-gallery") {
+              setNewGallery((prev) => [
+                ...prev,
+                {
+                  uid: crypto.randomUUID(),
+                  file: croppedFile,
+                  preview: previewUrl,
+                },
+              ]);
+            } else if (purpose.kind === "edit-gallery") {
+              setEditGallery((prev) => [
+                ...prev,
+                {
+                  uid: crypto.randomUUID(),
+                  file: croppedFile,
+                  preview: previewUrl,
+                },
+              ]);
             } else if (purpose.kind === "new-variant") {
               setNewVariants((prev) =>
                 prev.map((item) => {
@@ -2333,10 +2709,6 @@ export function ProductsManager({
                 file: croppedFile,
                 preview: previewUrl,
               }));
-            } else if (purpose.kind === "edit-group-cover") {
-              if (groupCoverPreview) URL.revokeObjectURL(groupCoverPreview);
-              setGroupCoverFile(croppedFile);
-              setGroupCoverPreview(previewUrl);
             } else if (purpose.kind === "edit-variant") {
               if (vPhotoPreview) URL.revokeObjectURL(vPhotoPreview);
               setVPhotoFile(croppedFile);

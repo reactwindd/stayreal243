@@ -148,8 +148,11 @@ export async function updateProcurementBoughtAction(input: {
   revalidatePath("/admin/procurement");
 }
 
+const productTypeSchema = z.enum(["STANDARD", "RING"]).default("STANDARD");
+
 const variantInputSchema = z.object({
-  spec: z.string().trim().min(1).max(160),
+  spec: z.string().trim().max(160).default(""),
+  caratSize: z.string().trim().max(60).default(""),
   supplier: z.string().trim().max(160).default(""),
   costAmount: z.string(),
   costCurrency: z.string().trim().regex(/^[A-Z]{3}$/),
@@ -162,6 +165,7 @@ const variantInputSchema = z.object({
 });
 
 const standaloneInputSchema = z.object({
+  caratSize: z.string().trim().max(60).default(""),
   supplier: z.string().trim().max(160).default(""),
   costAmount: z.string().default("0"),
   costCurrency: z
@@ -174,6 +178,26 @@ const standaloneInputSchema = z.object({
   allowOtherSize: z.boolean().default(false),
   active: z.boolean().default(true),
 });
+
+function normalizeGallery(
+  coverPhotoKeys?: string[] | null,
+  coverPhotoKey?: string | null
+): { primary: string | null; gallery: string[] | null } {
+  if (coverPhotoKeys !== undefined) {
+    const clean = (coverPhotoKeys ?? []).filter(Boolean);
+    return {
+      primary: clean[0] ?? null,
+      gallery: clean.length > 0 ? clean : null,
+    };
+  }
+  if (coverPhotoKey !== undefined) {
+    return {
+      primary: coverPhotoKey ?? null,
+      gallery: coverPhotoKey ? [coverPhotoKey] : null,
+    };
+  }
+  return { primary: null, gallery: null };
+}
 
 async function ensureCategoryExists(db: ReturnType<typeof getDb>, name: string) {
   const trimmed = name.trim();
@@ -194,8 +218,10 @@ async function ensureCategoryExists(db: ReturnType<typeof getDb>, name: string) 
 export async function createProductWithVariantsAction(input: {
   name: string;
   category: string;
+  productType?: "STANDARD" | "RING";
   productNotes?: string;
   coverPhotoKey?: string | null;
+  coverPhotoKeys?: string[] | null;
   variants?: Array<z.infer<typeof variantInputSchema>>;
   standalone?: z.infer<typeof standaloneInputSchema>;
 }) {
@@ -204,8 +230,10 @@ export async function createProductWithVariantsAction(input: {
     .object({
       name: z.string().trim().min(1).max(160),
       category: z.string().trim().max(60),
+      productType: productTypeSchema,
       productNotes: z.string().max(1200).optional(),
       coverPhotoKey: z.string().max(255).nullable().optional(),
+      coverPhotoKeys: z.array(z.string().max(255)).max(12).nullable().optional(),
       variants: z.array(variantInputSchema).max(50).default([]),
       standalone: standaloneInputSchema.optional(),
     })
@@ -214,12 +242,20 @@ export async function createProductWithVariantsAction(input: {
   const db = getDb();
   const now = new Date();
   await ensureCategoryExists(db, parsed.category);
+  const { primary, gallery } = normalizeGallery(
+    parsed.coverPhotoKeys,
+    parsed.coverPhotoKey
+  );
+  const isRing = parsed.productType === "RING";
 
   if (parsed.variants.length > 0) {
     for (const v of parsed.variants) {
+      const resolvedSpec = v.spec || (isRing ? v.caratSize : "") || "Standard";
       await db.insert(products).values({
         name: parsed.name,
-        spec: v.spec,
+        spec: resolvedSpec,
+        productType: parsed.productType,
+        caratSize: isRing ? v.caratSize : "",
         supplier: v.supplier,
         category: parsed.category,
         salesCategory: parsed.category,
@@ -230,9 +266,12 @@ export async function createProductWithVariantsAction(input: {
         priceCents: toCents(v.priceMYR || "0"),
         active: v.active,
         ringSizes:
-          v.sizeOptions && v.sizeOptions.length > 0 ? v.sizeOptions : null,
-        ringOtherSize: v.allowOtherSize,
-        coverPhotoKey: parsed.coverPhotoKey ?? null,
+          isRing && v.sizeOptions && v.sizeOptions.length > 0
+            ? v.sizeOptions
+            : null,
+        ringOtherSize: isRing ? v.allowOtherSize : false,
+        coverPhotoKey: primary,
+        coverPhotoKeys: gallery,
         photoKey: v.photoKey ?? null,
         createdAt: now,
         updatedAt: now,
@@ -243,6 +282,8 @@ export async function createProductWithVariantsAction(input: {
     await db.insert(products).values({
       name: parsed.name,
       spec: "",
+      productType: parsed.productType,
+      caratSize: isRing ? s?.caratSize ?? "" : "",
       supplier: s?.supplier ?? "",
       category: parsed.category,
       salesCategory: parsed.category,
@@ -253,9 +294,12 @@ export async function createProductWithVariantsAction(input: {
       priceCents: toCents(s?.priceMYR || "0"),
       active: s?.active ?? true,
       ringSizes:
-        s?.sizeOptions && s.sizeOptions.length > 0 ? s.sizeOptions : null,
-      ringOtherSize: s?.allowOtherSize ?? false,
-      coverPhotoKey: parsed.coverPhotoKey ?? null,
+        isRing && s?.sizeOptions && s.sizeOptions.length > 0
+          ? s.sizeOptions
+          : null,
+      ringOtherSize: isRing ? s?.allowOtherSize ?? false : false,
+      coverPhotoKey: primary,
+      coverPhotoKeys: gallery,
       photoKey: null,
       createdAt: now,
       updatedAt: now,
@@ -271,8 +315,10 @@ export async function updateProductGroupMetaAction(input: {
   previousName: string;
   name: string;
   category: string;
+  productType?: "STANDARD" | "RING";
   productNotes?: string;
   coverPhotoKey?: string | null;
+  coverPhotoKeys?: string[] | null;
   standalone?: z.infer<typeof standaloneInputSchema> & { id: string };
 }) {
   await requireAdmin();
@@ -281,8 +327,10 @@ export async function updateProductGroupMetaAction(input: {
       previousName: z.string().trim().min(1).max(160),
       name: z.string().trim().min(1).max(160),
       category: z.string().trim().max(60),
+      productType: productTypeSchema,
       productNotes: z.string().max(1200).optional(),
       coverPhotoKey: z.string().max(255).nullable().optional(),
+      coverPhotoKeys: z.array(z.string().max(255)).max(12).nullable().optional(),
       standalone: standaloneInputSchema
         .extend({ id: z.string().min(1) })
         .optional(),
@@ -293,15 +341,26 @@ export async function updateProductGroupMetaAction(input: {
   const now = new Date();
   await ensureCategoryExists(db, parsed.category);
 
+  const hasPhotoUpdate =
+    parsed.coverPhotoKeys !== undefined || parsed.coverPhotoKey !== undefined;
+  const normalized = hasPhotoUpdate
+    ? normalizeGallery(parsed.coverPhotoKeys, parsed.coverPhotoKey)
+    : null;
+  const isRing = parsed.productType === "RING";
+
   await db
     .update(products)
     .set({
       name: parsed.name,
       category: parsed.category,
       salesCategory: parsed.category,
+      productType: parsed.productType,
       productNotes: parsed.productNotes?.trim() ?? "",
-      ...(parsed.coverPhotoKey !== undefined
-        ? { coverPhotoKey: parsed.coverPhotoKey }
+      ...(normalized
+        ? {
+            coverPhotoKey: normalized.primary,
+            coverPhotoKeys: normalized.gallery,
+          }
         : {}),
       updatedAt: now,
     })
@@ -312,13 +371,16 @@ export async function updateProductGroupMetaAction(input: {
     await db
       .update(products)
       .set({
+        caratSize: isRing ? s.caratSize : "",
         supplier: s.supplier,
         costCents: toCents(s.costAmount || "0"),
         costCurrency: s.costCurrency,
         priceCents: toCents(s.priceMYR || "0"),
         ringSizes:
-          s.sizeOptions && s.sizeOptions.length > 0 ? s.sizeOptions : null,
-        ringOtherSize: s.allowOtherSize,
+          isRing && s.sizeOptions && s.sizeOptions.length > 0
+            ? s.sizeOptions
+            : null,
+        ringOtherSize: isRing ? s.allowOtherSize : false,
         active: s.active,
         updatedAt: now,
       })
@@ -334,6 +396,8 @@ export async function upsertProductAction(input: {
   id?: string;
   name: string;
   spec: string;
+  productType?: "STANDARD" | "RING";
+  caratSize?: string;
   supplier: string;
   category: string;
   salesCategory: string;
@@ -346,6 +410,7 @@ export async function upsertProductAction(input: {
   productNotes?: string;
   specNotes?: string;
   coverPhotoKey?: string | null;
+  coverPhotoKeys?: string[] | null;
   photoKey?: string | null;
   promoteStandaloneSpec?: string;
 }) {
@@ -355,6 +420,8 @@ export async function upsertProductAction(input: {
       id: z.string().optional(),
       name: z.string().trim().min(1).max(160),
       spec: z.string().trim().max(160),
+      productType: productTypeSchema,
+      caratSize: z.string().trim().max(60).default(""),
       supplier: z.string().trim().max(160),
       category: z.string().trim().max(60),
       salesCategory: z.string().trim().max(60),
@@ -370,6 +437,7 @@ export async function upsertProductAction(input: {
       productNotes: z.string().max(1200).optional(),
       specNotes: z.string().max(1200).optional(),
       coverPhotoKey: z.string().max(255).nullable().optional(),
+      coverPhotoKeys: z.array(z.string().max(255)).max(12).nullable().optional(),
       photoKey: z.string().max(255).nullable().optional(),
       promoteStandaloneSpec: z.string().trim().max(160).optional(),
     })
@@ -379,9 +447,20 @@ export async function upsertProductAction(input: {
   const now = new Date();
   await ensureCategoryExists(db, parsed.category);
 
+  const isRing = parsed.productType === "RING";
+  const resolvedSpec =
+    parsed.spec || (isRing ? parsed.caratSize : "") || "";
+  const hasPhotoUpdate =
+    parsed.coverPhotoKeys !== undefined || parsed.coverPhotoKey !== undefined;
+  const normalized = hasPhotoUpdate
+    ? normalizeGallery(parsed.coverPhotoKeys, parsed.coverPhotoKey)
+    : null;
+
   const values = {
     name: parsed.name,
-    spec: parsed.spec,
+    spec: resolvedSpec,
+    productType: parsed.productType,
+    caratSize: isRing ? parsed.caratSize : "",
     supplier: parsed.supplier,
     category: parsed.category,
     salesCategory: parsed.salesCategory || parsed.category,
@@ -390,18 +469,21 @@ export async function upsertProductAction(input: {
     priceCents: toCents(parsed.priceMYR || "0"),
     active: parsed.active,
     ringSizes:
-      parsed.sizeOptions && parsed.sizeOptions.length > 0
+      isRing && parsed.sizeOptions && parsed.sizeOptions.length > 0
         ? parsed.sizeOptions
         : null,
-    ringOtherSize: parsed.allowOtherSize,
+    ringOtherSize: isRing ? parsed.allowOtherSize : false,
     ...(parsed.productNotes !== undefined
       ? { productNotes: parsed.productNotes.trim() }
       : {}),
     ...(parsed.specNotes !== undefined
       ? { specNotes: parsed.specNotes.trim() }
       : {}),
-    ...(parsed.coverPhotoKey !== undefined
-      ? { coverPhotoKey: parsed.coverPhotoKey }
+    ...(normalized
+      ? {
+          coverPhotoKey: normalized.primary,
+          coverPhotoKeys: normalized.gallery,
+        }
       : {}),
     ...(parsed.photoKey !== undefined ? { photoKey: parsed.photoKey } : {}),
     updatedAt: now,
@@ -601,11 +683,18 @@ export async function createManualOrderAction(input: {
     reviewedAt: new Date(),
   });
 
+  const carat = product.productType === "RING" ? product.caratSize.trim() : "";
+  const baseSpec = product.spec.trim();
+  const lineSpec =
+    carat && baseSpec && carat.toLowerCase() !== baseSpec.toLowerCase()
+      ? `${carat} · ${baseSpec}`
+      : baseSpec || carat;
+
   await db.insert(orderLines).values({
     orderId,
     productId: product.id,
     name: product.name,
-    spec: product.spec,
+    spec: lineSpec,
     supplier: product.supplier,
     salesCategory: product.salesCategory || product.category,
     qty: parsed.qty,

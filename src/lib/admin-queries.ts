@@ -26,11 +26,15 @@ export async function getAdminOverviewData() {
     db.select().from(products),
   ]);
 
+  const prodCover = (p: (typeof allProducts)[number]) =>
+    p.coverPhotoKey ?? p.coverPhotoKeys?.[0] ?? null;
+
   const productById = new Map(allProducts.map((p) => [p.id, p]));
   const coverByName = new Map<string, string>();
   for (const p of allProducts) {
-    if (!coverByName.has(p.name) && p.coverPhotoKey) {
-      coverByName.set(p.name, p.coverPhotoKey);
+    const cover = prodCover(p);
+    if (!coverByName.has(p.name) && cover) {
+      coverByName.set(p.name, cover);
     }
   }
 
@@ -44,7 +48,7 @@ export async function getAdminOverviewData() {
       ? prod.spec.trim() === ""
       : line.spec.trim() === "";
     const resolvedPhoto = isStandalone
-      ? (prod?.coverPhotoKey ?? coverByName.get(line.name) ?? null)
+      ? ((prod ? prodCover(prod) : null) ?? coverByName.get(line.name) ?? null)
       : (prod?.photoKey ?? null);
     const existing = linesByOrder.get(line.orderId) ?? [];
     existing.push({ ...line, photoKey: resolvedPhoto });
@@ -94,6 +98,7 @@ export async function getAdminOverviewData() {
 export interface ProcurementGroup {
   key: string;
   productId: string | null;
+  photoKey: string | null;
   name: string;
   spec: string;
   supplier: string;
@@ -120,11 +125,26 @@ export async function getFactoryProcurementData(includePending = false) {
   await requireAdmin();
   const db = getDb();
 
-  const activeOrders = await db
-    .select()
-    .from(orders)
-    .where(isNull(orders.deletedAt))
-    .orderBy(desc(orders.orderDate));
+  const [activeOrders, allLines, allProducts] = await Promise.all([
+    db
+      .select()
+      .from(orders)
+      .where(isNull(orders.deletedAt))
+      .orderBy(desc(orders.orderDate)),
+    db.select().from(orderLines),
+    db.select().from(products),
+  ]);
+
+  const prodCover = (p: (typeof allProducts)[number]) =>
+    p.coverPhotoKey ?? p.coverPhotoKeys?.[0] ?? null;
+  const productById = new Map(allProducts.map((p) => [p.id, p]));
+  const coverByName = new Map<string, string>();
+  for (const p of allProducts) {
+    const cover = prodCover(p);
+    if (!coverByName.has(p.name) && cover) {
+      coverByName.set(p.name, cover);
+    }
+  }
 
   const targetStatuses = includePending
     ? new Set(["PENDING", "APPROVED", "SHIPPED"])
@@ -136,12 +156,19 @@ export async function getFactoryProcurementData(includePending = false) {
       .map((o) => [o.id, o])
   );
 
-  const allLines = await db.select().from(orderLines);
   const groups = new Map<string, ProcurementGroup>();
 
   for (const line of allLines) {
     const order = orderMap.get(line.orderId);
     if (!order) continue;
+
+    const prod = line.productId ? productById.get(line.productId) : undefined;
+    const isStandalone = prod
+      ? prod.spec.trim() === ""
+      : line.spec.trim() === "";
+    const resolvedPhoto = isStandalone
+      ? ((prod ? prodCover(prod) : null) ?? coverByName.get(line.name) ?? null)
+      : (prod?.photoKey ?? null);
 
     const key = JSON.stringify([
       line.productId ?? line.name,
@@ -158,6 +185,7 @@ export async function getFactoryProcurementData(includePending = false) {
       groups.set(key, {
         key,
         productId: line.productId,
+        photoKey: resolvedPhoto,
         name: line.name,
         spec: line.spec,
         supplier: line.supplier,

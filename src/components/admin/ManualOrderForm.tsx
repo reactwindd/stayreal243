@@ -3,8 +3,8 @@
 import { useState, useTransition } from "react";
 import { ChevronDown, Gem, Plus, X } from "lucide-react";
 import { createManualOrderAction } from "@/app/admin/actions";
-import { formatMYR } from "@/lib/format";
-import { hapticError, hapticSuccess } from "@/lib/haptics";
+import { computeOrderTotalCents, formatMYR, toCents } from "@/lib/format";
+import { hapticError, hapticSuccess, hapticTap } from "@/lib/haptics";
 import type { CustomerRow } from "./CustomersManager";
 import { FloatingSheet } from "./FloatingSheet";
 import { useLocale } from "./LocaleProvider";
@@ -41,11 +41,28 @@ export function ManualOrderForm({
   const [productId, setProductId] = useState(products[0]?.id ?? "");
   const [qty, setQty] = useState(1);
   const [ringSize, setRingSize] = useState("");
+  const [customOpen, setCustomOpen] = useState(false);
   const [customSize, setCustomSize] = useState("");
   const [customColor, setCustomColor] = useState("");
   const [customFeeMYR, setCustomFeeMYR] = useState("0");
 
   const selectedProduct = products.find((p) => p.id === productId);
+  const safeQty = Number.isFinite(qty) && qty >= 1 ? Math.floor(qty) : 1;
+  const lineSubtotalCents = (selectedProduct?.priceCents ?? 0) * safeQty;
+  const customFeeCents = toCents(customFeeMYR || "0");
+  const discountCents = toCents(discountMYR || "0");
+  const shippingCents = shippingRegion === "EAST_MY" ? 700 : 0;
+  const totalCents = computeOrderTotalCents({
+    shippingCents,
+    discountCents,
+    lines: [
+      {
+        priceCents: selectedProduct?.priceCents ?? 0,
+        qty: safeQty,
+        customFeeCents,
+      },
+    ],
+  });
 
   function handleSelectSavedCustomer(id: string) {
     setCustomerId(id);
@@ -90,6 +107,7 @@ export function ManualOrderForm({
         setCustomSize("");
         setCustomColor("");
         setCustomFeeMYR("0");
+        setCustomOpen(false);
         setOpen(false);
       } catch (err) {
         hapticError();
@@ -218,11 +236,12 @@ export function ManualOrderForm({
                 <span className="mb-1 block text-xs font-medium text-zinc-700">
                   {t.manualOrder.addressLabel}
                 </span>
-                <input
+                <textarea
+                  rows={3}
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder={t.manualOrder.addressPlaceholder}
-                  className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm leading-relaxed"
                 />
               </label>
 
@@ -257,6 +276,12 @@ export function ManualOrderForm({
                       </div>
                       <span className="truncate font-medium text-zinc-900">
                         {selectedProduct.name}
+                        {selectedProduct.productType === "RING" &&
+                        selectedProduct.caratSize &&
+                        selectedProduct.caratSize.toLowerCase() !==
+                          selectedProduct.spec.toLowerCase()
+                          ? ` · ${selectedProduct.caratSize}`
+                          : ""}
                         {selectedProduct.spec
                           ? ` · ${selectedProduct.spec}`
                           : ""}{" "}
@@ -326,48 +351,71 @@ export function ManualOrderForm({
                   </label>
                 )}
 
-              {/* Customization (Available for ANY product) */}
-              <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5 sm:col-span-2">
-                <p className="text-xs font-semibold text-zinc-700">
-                  {t.manualOrder.customizationHeading}
-                </p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-zinc-700">
-                      {t.manualOrder.customSizeLabel}
+              {/* Collapsible Customization (Collapsed by default) */}
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 sm:col-span-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    setCustomOpen((v) => !v);
+                  }}
+                  className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-zinc-700">
+                      {t.manualOrder.customizationHeading}
                     </span>
-                    <input
-                      value={customSize}
-                      onChange={(e) => setCustomSize(e.target.value)}
-                      placeholder={t.manualOrder.customSizePlaceholder}
-                      className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-zinc-700">
-                      {t.manualOrder.customColorLabel}
-                    </span>
-                    <input
-                      value={customColor}
-                      onChange={(e) => setCustomColor(e.target.value)}
-                      placeholder={t.manualOrder.customColorPlaceholder}
-                      className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-zinc-700">
-                      {t.manualOrder.customFeeLabel}
-                    </span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={customFeeMYR}
-                      onChange={(e) => setCustomFeeMYR(e.target.value)}
-                      className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                    />
-                  </label>
-                </div>
+                    {(customSize.trim() ||
+                      customColor.trim() ||
+                      customFeeCents > 0) && (
+                      <span className="h-2 w-2 rounded-full bg-zinc-900" />
+                    )}
+                  </div>
+                  <ChevronDown
+                    className={`h-4 w-4 text-zinc-500 transition-transform ${
+                      customOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                {customOpen && (
+                  <div className="grid grid-cols-1 gap-3 border-t border-zinc-200/80 p-3.5 sm:grid-cols-3">
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-medium text-zinc-700">
+                        {t.manualOrder.customSizeLabel}
+                      </span>
+                      <input
+                        value={customSize}
+                        onChange={(e) => setCustomSize(e.target.value)}
+                        placeholder={t.manualOrder.customSizePlaceholder}
+                        className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-medium text-zinc-700">
+                        {t.manualOrder.customColorLabel}
+                      </span>
+                      <input
+                        value={customColor}
+                        onChange={(e) => setCustomColor(e.target.value)}
+                        placeholder={t.manualOrder.customColorPlaceholder}
+                        className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-medium text-zinc-700">
+                        {t.manualOrder.customFeeLabel}
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={customFeeMYR}
+                        onChange={(e) => setCustomFeeMYR(e.target.value)}
+                        className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
+                      />
+                    </label>
+                  </div>
+                )}
               </div>
 
               <label className="block">
@@ -394,6 +442,54 @@ export function ManualOrderForm({
                   className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
                 />
               </label>
+
+              {/* Live Order Receipt Breakdown */}
+              <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-xs sm:col-span-2">
+                <p className="mb-2.5 font-semibold uppercase tracking-wide text-zinc-500">
+                  {t.manualOrder.receiptTitle}
+                </p>
+                <div className="space-y-1.5 text-zinc-700">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="truncate">
+                      {t.manualOrder.receiptSubtotal}
+                      {selectedProduct
+                        ? ` (${selectedProduct.name} × ${safeQty})`
+                        : ""}
+                    </span>
+                    <span className="shrink-0 font-medium text-zinc-900">
+                      {formatMYR(lineSubtotalCents)}
+                    </span>
+                  </div>
+                  {customFeeCents > 0 && (
+                    <div className="flex items-center justify-between gap-3">
+                      <span>{t.manualOrder.receiptCustomFee}</span>
+                      <span className="shrink-0 font-medium text-zinc-900">
+                        +{formatMYR(customFeeCents)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-3">
+                    <span>{t.manualOrder.receiptShipping}</span>
+                    <span className="shrink-0 font-medium text-zinc-900">
+                      {shippingCents === 0
+                        ? t.manualOrder.receiptFree
+                        : formatMYR(shippingCents)}
+                    </span>
+                  </div>
+                  {discountCents > 0 && (
+                    <div className="flex items-center justify-between gap-3 text-rose-600">
+                      <span>{t.manualOrder.receiptDiscount}</span>
+                      <span className="shrink-0 font-medium">
+                        -{formatMYR(discountCents)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <div className="mt-3 flex items-center justify-between border-t border-dashed border-zinc-300 pt-2.5 text-sm font-bold text-zinc-900">
+                  <span>{t.manualOrder.receiptTotal}</span>
+                  <span>{formatMYR(totalCents)}</span>
+                </div>
+              </div>
 
               <div className="flex justify-end gap-2 sm:col-span-2">
                 <MotionButton

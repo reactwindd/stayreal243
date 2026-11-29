@@ -3,11 +3,12 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronDown, Factory, Search } from "lucide-react";
+import { Check, ChevronDown, Factory, Gem, Search } from "lucide-react";
 import { updateProcurementBoughtAction } from "@/app/admin/actions";
 import { COST_CURRENCIES, formatCost } from "@/lib/format";
 import { hapticSuccess, hapticTap } from "@/lib/haptics";
 import type { ProcurementGroup } from "@/lib/admin-queries";
+import { ImageLightbox } from "./ImageLightbox";
 import { useLocale } from "./LocaleProvider";
 import { MotionButton } from "./MotionButton";
 
@@ -25,6 +26,11 @@ export function ProcurementTable({
   const [currencyFilter, setCurrencyFilter] = useState("ALL");
   const [onlyRemaining, setOnlyRemaining] = useState(true);
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({});
+  const [enlarged, setEnlarged] = useState<{
+    src: string;
+    title: string;
+    subtitle?: string;
+  } | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -164,24 +170,54 @@ export function ProcurementTable({
                 className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm"
               >
                 <div className="space-y-3 p-4">
-                  {/* Row 1: Product + Variant & Remaining Count */}
+                  {/* Row 1: Photo + Product/Variant & Remaining Count */}
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <h3 className="truncate text-sm font-semibold text-zinc-900 sm:text-base">
-                        {group.name}
-                      </h3>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
-                        <span>{group.spec}</span>
-                        {group.ringSize && (
-                          <span className="shrink-0 whitespace-nowrap rounded-md bg-zinc-100 px-1.5 py-0.5 font-medium text-zinc-700">
-                            #{group.ringSize}
-                          </span>
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
+                        {group.photoKey ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              hapticTap();
+                              setEnlarged({
+                                src: `/api/admin/products/photo?key=${encodeURIComponent(group.photoKey!)}`,
+                                title: group.spec
+                                  ? `${group.name} · ${group.spec}`
+                                  : group.name,
+                                subtitle: group.supplier || undefined,
+                              });
+                            }}
+                            aria-label={`Enlarge ${group.name} photo`}
+                            className="h-full w-full cursor-zoom-in transition hover:opacity-90 active:scale-95"
+                          >
+                            <img
+                              src={`/api/admin/products/photo?key=${encodeURIComponent(group.photoKey)}`}
+                              alt={group.name}
+                              className="h-full w-full object-cover"
+                            />
+                          </button>
+                        ) : (
+                          <Gem className="h-4 w-4 text-zinc-300" />
                         )}
-                        {group.customSize && (
-                          <span className="shrink-0 whitespace-nowrap rounded-md bg-amber-50 px-1.5 py-0.5 font-medium text-amber-800">
-                            {group.customSize}
-                          </span>
-                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <h3 className="truncate text-sm font-semibold text-zinc-900 sm:text-base">
+                          {group.name}
+                        </h3>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+                          {group.spec && <span>{group.spec}</span>}
+                          {group.ringSize && (
+                            <span className="shrink-0 whitespace-nowrap rounded-md bg-zinc-100 px-1.5 py-0.5 font-medium text-zinc-700">
+                              #{group.ringSize}
+                            </span>
+                          )}
+                          {group.customSize && (
+                            <span className="shrink-0 whitespace-nowrap rounded-md bg-amber-50 px-1.5 py-0.5 font-medium text-amber-800">
+                              {group.customSize}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
@@ -299,6 +335,7 @@ export function ProcurementTable({
           })}
         </div>
       )}
+      <ImageLightbox image={enlarged} onClose={() => setEnlarged(null)} />
     </div>
   );
 }

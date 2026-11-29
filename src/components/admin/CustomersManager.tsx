@@ -171,7 +171,7 @@ export function CustomersManager({
               </div>
 
               {c.address && (
-                <p className="text-xs leading-relaxed text-zinc-600">
+                <p className="whitespace-pre-line text-xs leading-relaxed text-zinc-600">
                   {c.address}
                 </p>
               )}
@@ -244,11 +244,11 @@ export function CustomersManager({
                   {t.customers.addressLabel}
                 </span>
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder={t.customers.addressPlaceholder}
-                  className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm leading-relaxed"
                 />
               </label>
               <label className="block sm:col-span-2">

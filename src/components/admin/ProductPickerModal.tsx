@@ -11,11 +11,14 @@ export interface PickerProductOption {
   id: string;
   name: string;
   spec: string;
+  productType?: string;
+  caratSize?: string;
   supplier: string;
   category: string;
   salesCategory: string;
   priceCents: number;
   coverPhotoKey: string | null;
+  coverPhotoKeys?: string[] | null;
   photoKey: string | null;
   ringSizes: string[] | null;
   ringOtherSize: boolean;
@@ -38,6 +41,8 @@ export function ProductPickerModal({
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [enlarged, setEnlarged] = useState<{
     src: string;
+    images?: string[];
+    initialIndex?: number;
     title: string;
     subtitle?: string;
   } | null>(null);
@@ -59,6 +64,7 @@ export function ProductPickerModal({
         name: string;
         category: string;
         coverPhotoKey: string | null;
+        coverPhotoKeys: string[];
         standalone: PickerProductOption | null;
         variants: PickerProductOption[];
       }
@@ -70,23 +76,35 @@ export function ProductPickerModal({
       if (categoryFilter !== "ALL" && cat !== categoryFilter) continue;
       if (
         q &&
-        ![p.name, p.spec, p.supplier, cat].join(" ").toLowerCase().includes(q)
+        ![p.name, p.spec, p.caratSize ?? "", p.supplier, cat]
+          .join(" ")
+          .toLowerCase()
+          .includes(q)
       ) {
         continue;
       }
+
+      const gallery =
+        p.coverPhotoKeys && p.coverPhotoKeys.length > 0
+          ? p.coverPhotoKeys.filter(Boolean)
+          : p.coverPhotoKey
+            ? [p.coverPhotoKey]
+            : [];
 
       if (!map.has(p.name)) {
         map.set(p.name, {
           name: p.name,
           category: cat,
-          coverPhotoKey: p.coverPhotoKey,
+          coverPhotoKey: gallery[0] ?? null,
+          coverPhotoKeys: gallery,
           standalone: null,
           variants: [],
         });
       }
       const group = map.get(p.name)!;
-      if (!group.coverPhotoKey && p.coverPhotoKey) {
-        group.coverPhotoKey = p.coverPhotoKey;
+      if (group.coverPhotoKeys.length === 0 && gallery.length > 0) {
+        group.coverPhotoKeys = gallery;
+        group.coverPhotoKey = gallery[0] ?? null;
       }
       if (p.spec.trim() === "") {
         group.standalone = p;
@@ -218,8 +236,14 @@ export function ProductPickerModal({
                           type="button"
                           onClick={() => {
                             hapticTap();
+                            const imgs = group.coverPhotoKeys.map(
+                              (k) =>
+                                `/api/admin/products/photo?key=${encodeURIComponent(k)}`
+                            );
                             setEnlarged({
-                              src: `/api/admin/products/photo?key=${encodeURIComponent(group.coverPhotoKey!)}`,
+                              src: imgs[0],
+                              images: imgs,
+                              initialIndex: 0,
                               title: group.name,
                               subtitle: group.category || undefined,
                             });
@@ -280,7 +304,12 @@ export function ProductPickerModal({
                             </div>
                             <div className="min-w-0">
                               <p className="truncate text-sm font-medium">
-                                {variant.spec}
+                                {variant.productType === "RING" &&
+                                variant.caratSize &&
+                                variant.caratSize.toLowerCase() !==
+                                  variant.spec.toLowerCase()
+                                  ? `${variant.caratSize} · ${variant.spec}`
+                                  : variant.spec}
                               </p>
                               {variant.supplier && (
                                 <p

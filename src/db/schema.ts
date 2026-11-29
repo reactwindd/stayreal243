@@ -130,9 +130,12 @@ export const products = pgTable("products", {
   /** Retail sale price in MYR sen (scaled by 100) */
   priceCents: integer("price_cents").notNull().default(0),
   active: boolean("active").notNull().default(true),
+  productType: text("product_type").notNull().default("STANDARD"),
+  caratSize: text("carat_size").notNull().default(""),
   ringSizes: jsonb("ring_sizes").$type<string[] | null>(),
   ringOtherSize: boolean("ring_other_size").notNull().default(true),
   coverPhotoKey: text("cover_photo_key"),
+  coverPhotoKeys: jsonb("cover_photo_keys").$type<string[] | null>(),
   photoKey: text("photo_key"),
   createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { mode: "date" }).notNull().defaultNow(),

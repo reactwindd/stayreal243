@@ -1,21 +1,46 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 
 export function ImageLightbox({
   image,
   onClose,
   zIndexClass = "z-50",
 }: {
-  image: { src: string; title: string; subtitle?: string } | null;
+  image: {
+    src: string;
+    images?: string[];
+    initialIndex?: number;
+    title: string;
+    subtitle?: string;
+  } | null;
   onClose: () => void;
   zIndexClass?: string;
 }) {
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    if (!image) return;
+    setIndex(image.initialIndex ?? 0);
+  }, [image]);
+
+  const gallery =
+    image?.images && image.images.length > 0
+      ? image.images
+      : image
+        ? [image.src]
+        : [];
+  const activeSrc = gallery[index] ?? image?.src ?? "";
+  const hasMultiple = gallery.length > 1;
+
   return (
     <AnimatePresence>
       {image && (
-        <div className={`fixed inset-0 ${zIndexClass} flex items-center justify-center p-4`}>
+        <div
+          className={`fixed inset-0 ${zIndexClass} flex items-center justify-center p-4`}
+        >
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -43,13 +68,62 @@ export function ImageLightbox({
               <X className="h-4 w-4" />
             </button>
 
-            <div className="aspect-square w-full bg-zinc-950">
+            <div className="relative aspect-square w-full bg-zinc-950">
               <img
-                src={image.src}
+                src={activeSrc}
                 alt={image.title}
                 className="h-full w-full object-contain"
               />
+
+              {hasMultiple && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous image"
+                    onClick={() =>
+                      setIndex((i) => (i - 1 + gallery.length) % gallery.length)
+                    }
+                    className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-zinc-950/70 p-2 text-white backdrop-blur-xs transition hover:bg-zinc-950"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next image"
+                    onClick={() => setIndex((i) => (i + 1) % gallery.length)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-zinc-950/70 p-2 text-white backdrop-blur-xs transition hover:bg-zinc-950"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                  <span className="absolute bottom-3 right-3 rounded-full bg-zinc-950/75 px-2.5 py-0.5 text-xs font-medium text-white">
+                    {index + 1} / {gallery.length}
+                  </span>
+                </>
+              )}
             </div>
+
+            {hasMultiple && (
+              <div className="flex gap-1.5 overflow-x-auto border-t border-zinc-800 bg-zinc-950/60 px-3 py-2">
+                {gallery.map((src, i) => (
+                  <button
+                    key={`${src}-${i}`}
+                    type="button"
+                    onClick={() => setIndex(i)}
+                    className={`h-11 w-11 shrink-0 overflow-hidden rounded-lg border-2 transition ${
+                      i === index
+                        ? "border-white opacity-100"
+                        : "border-transparent opacity-55 hover:opacity-85"
+                    }`}
+                  >
+                    <img
+                      src={src}
+                      alt={`${image.title} ${i + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="border-t border-zinc-800 px-4 py-3 text-white">
               <p className="truncate text-sm font-semibold">{image.title}</p>

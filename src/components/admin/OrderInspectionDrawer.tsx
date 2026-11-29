@@ -323,7 +323,9 @@ export function OrderInspectionDrawer({
                 <p className="text-xs text-zinc-600">Tel: {order.phone}</p>
               )}
               {order.address && (
-                <p className="mt-1 text-xs text-zinc-600">{order.address}</p>
+                <p className="mt-1 whitespace-pre-line text-xs text-zinc-600">
+                  {order.address}
+                </p>
               )}
               {order.notes && (
                 <p className="mt-2 rounded-lg bg-zinc-50 p-2 text-xs text-zinc-600">
