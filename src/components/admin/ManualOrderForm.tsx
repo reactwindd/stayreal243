@@ -239,12 +239,14 @@ export function ManualOrderForm({
                   {selectedProduct ? (
                     <div className="flex min-w-0 items-center gap-2.5">
                       <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-zinc-200 bg-zinc-50">
-                        {(selectedProduct.photoKey ||
-                          selectedProduct.coverPhotoKey) ? (
+                        {(selectedProduct.spec.trim() === ""
+                          ? selectedProduct.coverPhotoKey
+                          : selectedProduct.photoKey) ? (
                           <img
                             src={`/api/admin/products/photo?key=${encodeURIComponent(
-                              (selectedProduct.photoKey ||
-                                selectedProduct.coverPhotoKey)!
+                              (selectedProduct.spec.trim() === ""
+                                ? selectedProduct.coverPhotoKey
+                                : selectedProduct.photoKey)!
                             )}`}
                             alt={selectedProduct.name}
                             className="h-full w-full object-cover"
@@ -254,8 +256,11 @@ export function ManualOrderForm({
                         )}
                       </div>
                       <span className="truncate font-medium text-zinc-900">
-                        {selectedProduct.name} · {selectedProduct.spec} (
-                        {formatMYR(selectedProduct.priceCents)})
+                        {selectedProduct.name}
+                        {selectedProduct.spec
+                          ? ` · ${selectedProduct.spec}`
+                          : ""}{" "}
+                        ({formatMYR(selectedProduct.priceCents)})
                       </span>
                     </div>
                   ) : (

@@ -59,6 +59,7 @@ export function ProductPickerModal({
         name: string;
         category: string;
         coverPhotoKey: string | null;
+        standalone: PickerProductOption | null;
         variants: PickerProductOption[];
       }
     >();
@@ -79,6 +80,7 @@ export function ProductPickerModal({
           name: p.name,
           category: cat,
           coverPhotoKey: p.coverPhotoKey,
+          standalone: null,
           variants: [],
         });
       }
@@ -86,7 +88,11 @@ export function ProductPickerModal({
       if (!group.coverPhotoKey && p.coverPhotoKey) {
         group.coverPhotoKey = p.coverPhotoKey;
       }
-      group.variants.push(p);
+      if (p.spec.trim() === "") {
+        group.standalone = p;
+      } else {
+        group.variants.push(p);
+      }
     }
 
     return Array.from(map.values());
@@ -150,104 +156,163 @@ export function ProductPickerModal({
               {t.products.empty}
             </p>
           ) : (
-            grouped.map((group) => (
-              <div
-                key={group.name}
-                className="overflow-hidden rounded-xl border border-zinc-200 bg-white"
-              >
-                <div className="flex items-center gap-3 border-b border-zinc-100 bg-zinc-50/70 px-3.5 py-2.5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-white">
-                    {group.coverPhotoKey ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          hapticTap();
-                          setEnlarged({
-                            src: `/api/admin/products/photo?key=${encodeURIComponent(group.coverPhotoKey!)}`,
-                            title: group.name,
-                            subtitle: group.category || undefined,
-                          });
-                        }}
-                        aria-label={`Enlarge ${group.name} photo`}
-                        className="h-full w-full cursor-zoom-in transition hover:opacity-90 active:scale-95"
-                      >
-                        <img
-                          src={`/api/admin/products/photo?key=${encodeURIComponent(group.coverPhotoKey)}`}
-                          alt={group.name}
-                          className="h-full w-full object-cover"
-                        />
-                      </button>
-                    ) : (
-                      <Gem className="h-4 w-4 text-zinc-300" />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-zinc-900">
-                      {group.name}
-                    </p>
-                    <p className="text-xs text-zinc-500">
-                      {group.category || "—"} · {group.variants.length}{" "}
-                      {t.products.variantsCount}
-                    </p>
-                  </div>
-                </div>
+            grouped.map((group) => {
+              if (group.variants.length === 0 && group.standalone) {
+                const standalone = group.standalone;
+                const isSelected = standalone.id === selectedId;
+                return (
+                  <button
+                    key={group.name}
+                    type="button"
+                    onClick={() => {
+                      onSelect(standalone);
+                      onClose();
+                    }}
+                    className={`flex w-full items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition ${
+                      isSelected
+                        ? "border-zinc-900 bg-zinc-900 text-white"
+                        : "border-zinc-200 bg-white hover:bg-zinc-50"
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
+                        {group.coverPhotoKey ? (
+                          <img
+                            src={`/api/admin/products/photo?key=${encodeURIComponent(group.coverPhotoKey)}`}
+                            alt={group.name}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <Gem className="h-4 w-4 text-zinc-300" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">
+                          {group.name}
+                        </p>
+                        <p
+                          className={`truncate text-xs ${
+                            isSelected ? "text-zinc-300" : "text-zinc-500"
+                          }`}
+                        >
+                          {group.category || "—"} · {t.products.noVariantsBadge}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-sm font-semibold">
+                      {formatMYR(standalone.priceCents)}
+                    </span>
+                  </button>
+                );
+              }
 
-                <div className="divide-y divide-zinc-100">
-                  {group.variants.map((variant) => {
-                    const isSelected = variant.id === selectedId;
-                    const vPhoto = variant.photoKey;
-                    return (
-                      <button
-                        key={variant.id}
-                        type="button"
-                        onClick={() => {
-                          onSelect(variant);
-                          onClose();
-                        }}
-                        className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition ${
-                          isSelected
-                            ? "bg-zinc-900 text-white"
-                            : "hover:bg-zinc-50"
-                        }`}
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          {vPhoto && (
-                            <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
-                              <img
-                                src={`/api/admin/products/photo?key=${encodeURIComponent(vPhoto)}`}
-                                alt={variant.spec}
-                                className="h-full w-full object-cover"
-                              />
+              return (
+                <div
+                  key={group.name}
+                  className="overflow-hidden rounded-xl border border-zinc-200 bg-white"
+                >
+                  <div className="flex items-center gap-3 border-b border-zinc-100 bg-zinc-50/70 px-3.5 py-2.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-white">
+                      {group.coverPhotoKey ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            hapticTap();
+                            setEnlarged({
+                              src: `/api/admin/products/photo?key=${encodeURIComponent(group.coverPhotoKey!)}`,
+                              title: group.name,
+                              subtitle: group.category || undefined,
+                            });
+                          }}
+                          aria-label={`Enlarge ${group.name} photo`}
+                          className="h-full w-full cursor-zoom-in transition hover:opacity-90 active:scale-95"
+                        >
+                          <img
+                            src={`/api/admin/products/photo?key=${encodeURIComponent(group.coverPhotoKey)}`}
+                            alt={group.name}
+                            className="h-full w-full object-cover"
+                          />
+                        </button>
+                      ) : (
+                        <Gem className="h-4 w-4 text-zinc-300" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-zinc-900">
+                        {group.name}
+                      </p>
+                      <p className="text-xs text-zinc-500">
+                        {group.category || "—"} · {group.variants.length}{" "}
+                        {t.products.variantsCount}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="divide-y divide-zinc-100">
+                    {group.variants.map((variant) => {
+                      const isSelected = variant.id === selectedId;
+                      const vPhoto = variant.photoKey;
+                      return (
+                        <button
+                          key={variant.id}
+                          type="button"
+                          onClick={() => {
+                            onSelect(variant);
+                            onClose();
+                          }}
+                          className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition ${
+                            isSelected
+                              ? "bg-zinc-900 text-white"
+                              : "hover:bg-zinc-50"
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
+                              {vPhoto ? (
+                                <img
+                                  src={`/api/admin/products/photo?key=${encodeURIComponent(vPhoto)}`}
+                                  alt={variant.spec}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <Gem className="h-3.5 w-3.5 text-zinc-300" />
+                              )}
                             </div>
-                          )}
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-medium">
-                              {variant.spec}
-                            </p>
-                            {variant.supplier && (
-                              <p
-                                className={`truncate text-xs ${
-                                  isSelected ? "text-zinc-300" : "text-zinc-500"
-                                }`}
-                              >
-                                {variant.supplier}
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium">
+                                {variant.spec}
                               </p>
-                            )}
+                              {variant.supplier && (
+                                <p
+                                  className={`truncate text-xs ${
+                                    isSelected
+                                      ? "text-zinc-300"
+                                      : "text-zinc-500"
+                                  }`}
+                                >
+                                  {variant.supplier}
+                                </p>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                        <span className="shrink-0 text-sm font-semibold">
-                          {formatMYR(variant.priceCents)}
-                        </span>
-                      </button>
-                    );
-                  })}
+                          <span className="shrink-0 text-sm font-semibold">
+                            {formatMYR(variant.priceCents)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </section>
-      <ImageLightbox image={enlarged} onClose={() => setEnlarged(null)} />
+      <ImageLightbox
+        image={enlarged}
+        onClose={() => setEnlarged(null)}
+        zIndexClass="z-[70]"
+      />
     </div>
   );
 }

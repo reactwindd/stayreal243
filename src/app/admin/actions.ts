@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { signOut } from "@/auth";
 import { getDb } from "@/db";
@@ -161,6 +161,20 @@ const variantInputSchema = z.object({
   active: z.boolean().default(true),
 });
 
+const standaloneInputSchema = z.object({
+  supplier: z.string().trim().max(160).default(""),
+  costAmount: z.string().default("0"),
+  costCurrency: z
+    .string()
+    .trim()
+    .regex(/^[A-Z]{3}$/)
+    .default("CNY"),
+  priceMYR: z.string().default("0"),
+  sizeOptions: z.array(z.string().trim().min(1).max(40)).nullable().optional(),
+  allowOtherSize: z.boolean().default(false),
+  active: z.boolean().default(true),
+});
+
 async function ensureCategoryExists(db: ReturnType<typeof getDb>, name: string) {
   const trimmed = name.trim();
   if (!trimmed) return;
@@ -182,7 +196,8 @@ export async function createProductWithVariantsAction(input: {
   category: string;
   productNotes?: string;
   coverPhotoKey?: string | null;
-  variants: Array<z.infer<typeof variantInputSchema>>;
+  variants?: Array<z.infer<typeof variantInputSchema>>;
+  standalone?: z.infer<typeof standaloneInputSchema>;
 }) {
   await requireAdmin();
   const parsed = z
@@ -191,7 +206,8 @@ export async function createProductWithVariantsAction(input: {
       category: z.string().trim().max(60),
       productNotes: z.string().max(1200).optional(),
       coverPhotoKey: z.string().max(255).nullable().optional(),
-      variants: z.array(variantInputSchema).min(1).max(50),
+      variants: z.array(variantInputSchema).max(50).default([]),
+      standalone: standaloneInputSchema.optional(),
     })
     .parse(input);
 
@@ -199,23 +215,48 @@ export async function createProductWithVariantsAction(input: {
   const now = new Date();
   await ensureCategoryExists(db, parsed.category);
 
-  for (const v of parsed.variants) {
+  if (parsed.variants.length > 0) {
+    for (const v of parsed.variants) {
+      await db.insert(products).values({
+        name: parsed.name,
+        spec: v.spec,
+        supplier: v.supplier,
+        category: parsed.category,
+        salesCategory: parsed.category,
+        productNotes: parsed.productNotes?.trim() ?? "",
+        specNotes: v.specNotes?.trim() ?? "",
+        costCents: toCents(v.costAmount || "0"),
+        costCurrency: v.costCurrency,
+        priceCents: toCents(v.priceMYR || "0"),
+        active: v.active,
+        ringSizes:
+          v.sizeOptions && v.sizeOptions.length > 0 ? v.sizeOptions : null,
+        ringOtherSize: v.allowOtherSize,
+        coverPhotoKey: parsed.coverPhotoKey ?? null,
+        photoKey: v.photoKey ?? null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+  } else {
+    const s = parsed.standalone;
     await db.insert(products).values({
       name: parsed.name,
-      spec: v.spec,
-      supplier: v.supplier,
+      spec: "",
+      supplier: s?.supplier ?? "",
       category: parsed.category,
       salesCategory: parsed.category,
       productNotes: parsed.productNotes?.trim() ?? "",
-      specNotes: v.specNotes?.trim() ?? "",
-      costCents: toCents(v.costAmount),
-      costCurrency: v.costCurrency,
-      priceCents: toCents(v.priceMYR),
-      active: v.active,
-      ringSizes: v.sizeOptions && v.sizeOptions.length > 0 ? v.sizeOptions : null,
-      ringOtherSize: v.allowOtherSize,
+      specNotes: "",
+      costCents: toCents(s?.costAmount || "0"),
+      costCurrency: s?.costCurrency ?? "CNY",
+      priceCents: toCents(s?.priceMYR || "0"),
+      active: s?.active ?? true,
+      ringSizes:
+        s?.sizeOptions && s.sizeOptions.length > 0 ? s.sizeOptions : null,
+      ringOtherSize: s?.allowOtherSize ?? false,
       coverPhotoKey: parsed.coverPhotoKey ?? null,
-      photoKey: v.photoKey ?? null,
+      photoKey: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -232,6 +273,7 @@ export async function updateProductGroupMetaAction(input: {
   category: string;
   productNotes?: string;
   coverPhotoKey?: string | null;
+  standalone?: z.infer<typeof standaloneInputSchema> & { id: string };
 }) {
   await requireAdmin();
   const parsed = z
@@ -241,10 +283,14 @@ export async function updateProductGroupMetaAction(input: {
       category: z.string().trim().max(60),
       productNotes: z.string().max(1200).optional(),
       coverPhotoKey: z.string().max(255).nullable().optional(),
+      standalone: standaloneInputSchema
+        .extend({ id: z.string().min(1) })
+        .optional(),
     })
     .parse(input);
 
   const db = getDb();
+  const now = new Date();
   await ensureCategoryExists(db, parsed.category);
 
   await db
@@ -257,9 +303,27 @@ export async function updateProductGroupMetaAction(input: {
       ...(parsed.coverPhotoKey !== undefined
         ? { coverPhotoKey: parsed.coverPhotoKey }
         : {}),
-      updatedAt: new Date(),
+      updatedAt: now,
     })
     .where(eq(products.name, parsed.previousName));
+
+  if (parsed.standalone) {
+    const s = parsed.standalone;
+    await db
+      .update(products)
+      .set({
+        supplier: s.supplier,
+        costCents: toCents(s.costAmount || "0"),
+        costCurrency: s.costCurrency,
+        priceCents: toCents(s.priceMYR || "0"),
+        ringSizes:
+          s.sizeOptions && s.sizeOptions.length > 0 ? s.sizeOptions : null,
+        ringOtherSize: s.allowOtherSize,
+        active: s.active,
+        updatedAt: now,
+      })
+      .where(and(eq(products.id, s.id), eq(products.name, parsed.name)));
+  }
 
   revalidatePath("/admin/products");
   revalidatePath("/admin/categories");
@@ -283,13 +347,14 @@ export async function upsertProductAction(input: {
   specNotes?: string;
   coverPhotoKey?: string | null;
   photoKey?: string | null;
+  promoteStandaloneSpec?: string;
 }) {
   await requireAdmin();
   const parsed = z
     .object({
       id: z.string().optional(),
       name: z.string().trim().min(1).max(160),
-      spec: z.string().trim().min(1).max(160),
+      spec: z.string().trim().max(160),
       supplier: z.string().trim().max(160),
       category: z.string().trim().max(60),
       salesCategory: z.string().trim().max(60),
@@ -306,6 +371,7 @@ export async function upsertProductAction(input: {
       specNotes: z.string().max(1200).optional(),
       coverPhotoKey: z.string().max(255).nullable().optional(),
       photoKey: z.string().max(255).nullable().optional(),
+      promoteStandaloneSpec: z.string().trim().max(160).optional(),
     })
     .parse(input);
 
@@ -319,9 +385,9 @@ export async function upsertProductAction(input: {
     supplier: parsed.supplier,
     category: parsed.category,
     salesCategory: parsed.salesCategory || parsed.category,
-    costCents: toCents(parsed.costAmount),
+    costCents: toCents(parsed.costAmount || "0"),
     costCurrency: parsed.costCurrency,
-    priceCents: toCents(parsed.priceMYR),
+    priceCents: toCents(parsed.priceMYR || "0"),
     active: parsed.active,
     ringSizes:
       parsed.sizeOptions && parsed.sizeOptions.length > 0
@@ -344,10 +410,32 @@ export async function upsertProductAction(input: {
   if (parsed.id) {
     await db.update(products).set(values).where(eq(products.id, parsed.id));
   } else {
-    await db.insert(products).values({
-      ...values,
-      createdAt: now,
-    });
+    const existingStandalone = await db
+      .select()
+      .from(products)
+      .where(and(eq(products.name, parsed.name), eq(products.spec, "")));
+    const blankRow = existingStandalone[0];
+
+    if (
+      blankRow &&
+      blankRow.costCents === 0 &&
+      blankRow.priceCents === 0 &&
+      !blankRow.supplier &&
+      !blankRow.specNotes
+    ) {
+      await db.update(products).set(values).where(eq(products.id, blankRow.id));
+    } else {
+      if (blankRow && parsed.promoteStandaloneSpec) {
+        await db
+          .update(products)
+          .set({ spec: parsed.promoteStandaloneSpec, updatedAt: now })
+          .where(eq(products.id, blankRow.id));
+      }
+      await db.insert(products).values({
+        ...values,
+        createdAt: now,
+      });
+    }
   }
 
   revalidatePath("/admin/products");
@@ -359,6 +447,15 @@ export async function deleteProductAction(productId: string) {
   await requireAdmin();
   const db = getDb();
   await db.delete(products).where(eq(products.id, productId));
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/orders");
+}
+
+export async function deleteProductGroupAction(productName: string) {
+  await requireAdmin();
+  const name = z.string().trim().min(1).max(160).parse(productName);
+  const db = getDb();
+  await db.delete(products).where(eq(products.name, name));
   revalidatePath("/admin/products");
   revalidatePath("/admin/orders");
 }
