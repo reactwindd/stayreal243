@@ -3,8 +3,8 @@ import { PwaInstaller } from "@/components/PwaInstaller";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "stayreal243 · Admin & Order Book",
-  description: "Personal jewelry order book, factory procurement, and admin dashboard.",
+  title: "stayreal243 · Fine Moissanite & Silver Jewelry",
+  description: "Made-to-order moissanite and 925 silver jewelry boutique.",
   applicationName: "stayreal243",
   appleWebApp: {
     capable: true,
