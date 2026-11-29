@@ -34,3 +34,12 @@ body {
 [data-locale="zh"] label > span {
   font-weight: 700;
 }
+
+@keyframes spotlight-progress {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}

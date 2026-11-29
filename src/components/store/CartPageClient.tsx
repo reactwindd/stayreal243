@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, ShoppingBag } from "lucide-react";
+import { ArrowLeft, ShoppingCart } from "lucide-react";
 import { useLocale } from "@/components/admin/LocaleProvider";
 import { CartItemsView } from "./CartDrawer";
 import { useStoreCart } from "./StoreCartProvider";
@@ -28,7 +28,7 @@ export function CartPageClient() {
             {t.store.backToCatalog}
           </Link>
           <h1 className="mt-2 flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-zinc-900">
-            <ShoppingBag className="h-5 w-5" />
+            <ShoppingCart className="h-5 w-5" />
             {t.store.cartTitle}
             {itemCount > 0 && (
               <span className="rounded-full bg-zinc-200 px-2.5 py-0.5 text-xs font-medium text-zinc-800">

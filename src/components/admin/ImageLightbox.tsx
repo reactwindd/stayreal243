@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useScrollLock } from "@/lib/use-scroll-lock";
 
 export function ImageLightbox({
   image,
@@ -20,6 +21,7 @@ export function ImageLightbox({
   zIndexClass?: string;
 }) {
   const [index, setIndex] = useState(0);
+  useScrollLock(Boolean(image));
 
   useEffect(() => {
     if (!image) return;
@@ -46,7 +48,7 @@ export function ImageLightbox({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="fixed inset-0 bg-zinc-950/75 backdrop-blur-xs"
+            className="fixed inset-0 touch-none bg-zinc-950/75 backdrop-blur-xs"
             onClick={onClose}
           />
 

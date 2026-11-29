@@ -7,13 +7,14 @@ import {
   Gem,
   Minus,
   Plus,
-  ShoppingBag,
+  ShoppingCart,
   Trash2,
   X,
 } from "lucide-react";
 import { useLocale } from "@/components/admin/LocaleProvider";
 import { formatMYR } from "@/lib/format";
 import { hapticTap } from "@/lib/haptics";
+import { useScrollLock } from "@/lib/use-scroll-lock";
 import { publicPhotoSrc, useStoreCart } from "./StoreCartProvider";
 
 export function CartItemsView({
@@ -43,7 +44,7 @@ export function CartItemsView({
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-6 py-14 text-center">
         <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-400">
-          <ShoppingBag className="h-6 w-6" />
+          <ShoppingCart className="h-6 w-6" />
         </div>
         <h3 className="mt-4 text-base font-semibold text-zinc-900">
           {t.store.cartEmptyTitle}
@@ -268,6 +269,7 @@ export function CartItemsView({
 export function CartDrawer() {
   const { t } = useLocale();
   const { drawerOpen, setDrawerOpen, itemCount, syncCart } = useStoreCart();
+  useScrollLock(drawerOpen);
 
   useEffect(() => {
     if (drawerOpen) {
@@ -295,7 +297,7 @@ export function CartDrawer() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={() => setDrawerOpen(false)}
-            className="fixed inset-0 bg-zinc-950/40 backdrop-blur-[2px]"
+            className="fixed inset-0 touch-none bg-zinc-950/40 backdrop-blur-[2px]"
           />
 
           <motion.aside
@@ -303,11 +305,11 @@ export function CartDrawer() {
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 360, damping: 34 }}
-            className="relative z-10 flex h-full w-full max-w-md flex-col bg-[#f8f7f4] shadow-2xl"
+            className="relative z-10 flex h-full w-full max-w-md flex-col overscroll-contain bg-[#f8f7f4] shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-zinc-200 bg-white px-5 py-4">
               <div className="flex items-center gap-2">
-                <ShoppingBag className="h-4 w-4 text-zinc-900" />
+                <ShoppingCart className="h-4 w-4 text-zinc-900" />
                 <h2 className="text-base font-semibold text-zinc-900">
                   {t.store.cartTitle}
                 </h2>
@@ -330,14 +332,14 @@ export function CartDrawer() {
                   type="button"
                   onClick={() => setDrawerOpen(false)}
                   className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-                  aria-label="Close bag"
+                  aria-label="Close cart"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
             </div>
 
-            <div className="flex flex-1 flex-col overflow-y-auto p-5">
+            <div className="flex flex-1 flex-col overflow-y-auto overscroll-contain p-5">
               <CartItemsView
                 compact
                 onNavigate={() => setDrawerOpen(false)}

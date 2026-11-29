@@ -23,6 +23,7 @@ import {
   ORDER_STATUS_META,
 } from "@/lib/format";
 import { hapticError, hapticSuccess, hapticTap, hapticWarning } from "@/lib/haptics";
+import { useScrollLock } from "@/lib/use-scroll-lock";
 import { ImageLightbox } from "./ImageLightbox";
 import { useLocale } from "./LocaleProvider";
 import { MotionButton } from "./MotionButton";
@@ -185,6 +186,7 @@ export function OrderInspectionDrawer({
   }
 
   const statusMeta = order ? ORDER_STATUS_META[order.status] : null;
+  useScrollLock(Boolean(order));
 
   return (
     <AnimatePresence>
@@ -195,7 +197,7 @@ export function OrderInspectionDrawer({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 bg-zinc-950/45 backdrop-blur-[1px]"
+            className="fixed inset-0 touch-none bg-zinc-950/45 backdrop-blur-[1px]"
             onClick={onClose}
           />
 
@@ -206,7 +208,7 @@ export function OrderInspectionDrawer({
             transition={{ type: "spring", stiffness: 380, damping: 36 }}
             role="dialog"
             aria-label={`Inspect order ${order.code}`}
-            className="relative z-10 flex h-full w-full max-w-4xl flex-col bg-white shadow-2xl"
+            className="relative z-10 flex h-full w-full max-w-4xl flex-col overscroll-contain bg-white shadow-2xl"
           >
         {/* Header */}
         <header className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">

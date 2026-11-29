@@ -9,7 +9,7 @@ import {
   Minus,
   Plus,
   ShieldCheck,
-  ShoppingBag,
+  ShoppingCart,
   Truck,
 } from "lucide-react";
 import { ImageLightbox } from "@/components/admin/ImageLightbox";
@@ -194,7 +194,7 @@ export function ProductDetailClient({
           </button>
 
           {allPhotoKeys.length > 1 && (
-            <div className="flex flex-wrap gap-2.5">
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 sm:gap-2.5">
               {allPhotoKeys.map((key) => {
                 const src = publicPhotoSrc(key);
                 if (!src) return null;
@@ -207,7 +207,7 @@ export function ProductDetailClient({
                       hapticTap();
                       setActivePhotoKey(key);
                     }}
-                    className={`h-16 w-16 overflow-hidden rounded-xl border-2 bg-white transition ${
+                    className={`aspect-square w-full overflow-hidden rounded-xl border-2 bg-white transition ${
                       selected
                         ? "border-zinc-900 ring-2 ring-zinc-900/15"
                         : "border-zinc-200 opacity-75 hover:opacity-100"
@@ -436,17 +436,19 @@ export function ProductDetailClient({
               <MotionButton
                 type="button"
                 onClick={handleAddToBag}
-                className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-zinc-900 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800"
+                className="flex h-12 min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800 sm:w-auto sm:flex-1"
               >
                 {addedFeedback ? (
                   <>
-                    <Check className="h-4 w-4" />
-                    {t.store.addedToBag}
+                    <Check className="h-4 w-4 shrink-0" />
+                    <span>{t.store.addedToBag}</span>
                   </>
                 ) : (
                   <>
-                    <ShoppingBag className="h-4 w-4" />
-                    {t.store.addToBagBtn} · {formatMYR(activePriceCents * qty)}
+                    <ShoppingCart className="h-4 w-4 shrink-0" />
+                    <span>
+                      {t.store.addToBagBtn} · {formatMYR(activePriceCents * qty)}
+                    </span>
                   </>
                 )}
               </MotionButton>

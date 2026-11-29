@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { useScrollLock } from "@/lib/use-scroll-lock";
 
 export function FloatingSheet({
   open,
@@ -15,6 +16,8 @@ export function FloatingSheet({
   zIndexClass?: string;
   children: React.ReactNode;
 }) {
+  useScrollLock(open);
+
   return (
     <AnimatePresence>
       {open && (
@@ -26,7 +29,7 @@ export function FloatingSheet({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-[1px]"
+            className="fixed inset-0 touch-none bg-zinc-950/50 backdrop-blur-[1px]"
             onClick={onClose}
           />
           <motion.div

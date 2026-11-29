@@ -12,6 +12,7 @@ import type {
   PublicProduct,
   PublicStoreInfo,
 } from "@/lib/store-queries";
+import { FeaturedSpotlightBanner } from "./FeaturedSpotlightBanner";
 import { publicPhotoSrc } from "./StoreCartProvider";
 
 type SortMode = "newest" | "price-asc" | "price-desc" | "name-asc";
@@ -20,10 +21,12 @@ export function StoreCatalogClient({
   store,
   categories,
   products,
+  featuredProducts,
 }: {
   store: PublicStoreInfo;
   categories: PublicCategory[];
   products: PublicProduct[];
+  featuredProducts: PublicProduct[];
 }) {
   const { t } = useLocale();
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
@@ -78,25 +81,46 @@ export function StoreCatalogClient({
 
   return (
     <div className="space-y-8">
-      {/* Editorial Hero */}
-      <section className="relative overflow-hidden rounded-3xl border border-zinc-200/80 bg-white px-6 py-9 shadow-xs sm:px-10 sm:py-12">
-        <div className="relative z-10 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-700">
-            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-            <span>{store.brandName}</span>
+      {/* Mobile-first Featured Spotlight Hero */}
+      {featuredProducts.length > 0 ? (
+        <section className="grid gap-6 rounded-3xl border border-zinc-200/80 bg-white p-4 shadow-xs sm:p-6 lg:grid-cols-12 lg:items-center lg:gap-10 lg:p-8">
+          <div className="order-1 lg:order-2 lg:col-span-5">
+            <FeaturedSpotlightBanner slides={featuredProducts} />
           </div>
-          <h1 className="mt-4 text-3xl font-semibold tracking-tight text-zinc-900 sm:text-4xl">
-            {t.store.heroTitle}
-          </h1>
-          <p className="mt-2.5 text-sm leading-relaxed text-zinc-600 sm:text-base">
-            {t.store.heroSubtitle}
-          </p>
-        </div>
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full bg-amber-100/50 blur-3xl"
-        />
-      </section>
+
+          <div className="order-2 lg:order-1 lg:col-span-7">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-700">
+              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+              <span>{store.brandName}</span>
+            </div>
+            <h1 className="mt-3 text-2xl font-semibold tracking-tight text-zinc-900 sm:mt-4 sm:text-4xl">
+              {t.store.heroTitle}
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-600 sm:text-base">
+              {t.store.heroSubtitle}
+            </p>
+          </div>
+        </section>
+      ) : (
+        <section className="relative overflow-hidden rounded-3xl border border-zinc-200/80 bg-white px-6 py-9 shadow-xs sm:px-10 sm:py-12">
+          <div className="relative z-10 max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-700">
+              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+              <span>{store.brandName}</span>
+            </div>
+            <h1 className="mt-4 text-3xl font-semibold tracking-tight text-zinc-900 sm:text-4xl">
+              {t.store.heroTitle}
+            </h1>
+            <p className="mt-2.5 text-sm leading-relaxed text-zinc-600 sm:text-base">
+              {t.store.heroSubtitle}
+            </p>
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full bg-amber-100/50 blur-3xl"
+          />
+        </section>
+      )}
 
       {/* Filter & Search Bar */}
       <section className="space-y-4">

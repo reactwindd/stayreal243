@@ -18,12 +18,14 @@ import {
 } from "lucide-react";
 import { adminSignOutAction } from "@/app/admin/actions";
 import { hapticTap } from "@/lib/haptics";
+import { useScrollLock } from "@/lib/use-scroll-lock";
 import { LanguageToggle, useLocale } from "./LocaleProvider";
 
 export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const { t } = useLocale();
+  useScrollLock(open);
 
   const navItems = [
     { href: "/admin", label: t.nav.overview, icon: LayoutDashboard },
@@ -129,7 +131,7 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18 }}
-              className="fixed inset-0 bg-zinc-950/40 backdrop-blur-[1px]"
+              className="fixed inset-0 touch-none bg-zinc-950/40 backdrop-blur-[1px]"
               onClick={() => setOpen(false)}
             />
             <motion.aside
