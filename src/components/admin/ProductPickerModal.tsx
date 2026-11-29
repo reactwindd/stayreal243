@@ -78,13 +78,13 @@ export function ProductPickerModal({
         map.set(p.name, {
           name: p.name,
           category: cat,
-          coverPhotoKey: p.coverPhotoKey || p.photoKey,
+          coverPhotoKey: p.coverPhotoKey,
           variants: [],
         });
       }
       const group = map.get(p.name)!;
-      if (!group.coverPhotoKey && (p.coverPhotoKey || p.photoKey)) {
-        group.coverPhotoKey = p.coverPhotoKey || p.photoKey;
+      if (!group.coverPhotoKey && p.coverPhotoKey) {
+        group.coverPhotoKey = p.coverPhotoKey;
       }
       group.variants.push(p);
     }

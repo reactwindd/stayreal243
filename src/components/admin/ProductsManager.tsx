@@ -201,13 +201,13 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
           name: p.name,
           category: cat,
           productNotes: p.productNotes || "",
-          coverPhotoKey: p.coverPhotoKey || p.photoKey,
+          coverPhotoKey: p.coverPhotoKey,
           variants: [],
         });
       }
       const group = map.get(p.name)!;
-      if (!group.coverPhotoKey && (p.coverPhotoKey || p.photoKey)) {
-        group.coverPhotoKey = p.coverPhotoKey || p.photoKey;
+      if (!group.coverPhotoKey && p.coverPhotoKey) {
+        group.coverPhotoKey = p.coverPhotoKey;
       }
       if (!group.productNotes && p.productNotes) {
         group.productNotes = p.productNotes;
@@ -600,9 +600,11 @@ export function ProductsManager({ products }: { products: ProductRow[] }) {
                       hapticTap();
                       openAddVariantModal(group);
                     }}
-                    className="shrink-0 whitespace-nowrap rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
+                    title={t.products.addVariant}
+                    aria-label={`${t.products.addVariant} ${group.name}`}
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white hover:bg-zinc-800"
                   >
-                    {t.products.addVariant}
+                    <Plus className="h-4 w-4" />
                   </button>
                 </div>
               </div>

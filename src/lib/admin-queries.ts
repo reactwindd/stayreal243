@@ -29,8 +29,8 @@ export async function getAdminOverviewData() {
   const productById = new Map(allProducts.map((p) => [p.id, p]));
   const coverByName = new Map<string, string>();
   for (const p of allProducts) {
-    if (!coverByName.has(p.name) && (p.coverPhotoKey || p.photoKey)) {
-      coverByName.set(p.name, (p.coverPhotoKey || p.photoKey)!);
+    if (!coverByName.has(p.name) && p.coverPhotoKey) {
+      coverByName.set(p.name, p.coverPhotoKey);
     }
   }
 
