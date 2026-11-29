@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { Gem, Search } from "lucide-react";
 import { formatMYR, ORDER_STATUS_META } from "@/lib/format";
 import { hapticTap } from "@/lib/haptics";
+import { ImageLightbox } from "./ImageLightbox";
 import { useLocale } from "./LocaleProvider";
 import { MotionButton } from "./MotionButton";
 import {
@@ -20,6 +21,11 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
   const [receiptFilter, setReceiptFilter] = useState<string>("ALL");
   const [selectedOrder, setSelectedOrder] =
     useState<AdminOrderRecord | null>(null);
+  const [enlargedImage, setEnlargedImage] = useState<{
+    src: string;
+    title: string;
+    subtitle?: string;
+  } | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -159,11 +165,25 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                       >
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-white">
                           {line.photoKey ? (
-                            <img
-                              src={`/api/admin/products/photo?key=${encodeURIComponent(line.photoKey)}`}
-                              alt={line.name}
-                              className="h-full w-full object-cover"
-                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                hapticTap();
+                                setEnlargedImage({
+                                  src: `/api/admin/products/photo?key=${encodeURIComponent(line.photoKey!)}`,
+                                  title: `${line.name} · ${line.spec}`,
+                                  subtitle: `× ${line.qty}`,
+                                });
+                              }}
+                              aria-label={`Enlarge ${line.name} photo`}
+                              className="h-full w-full cursor-zoom-in transition hover:opacity-90 active:scale-95"
+                            >
+                              <img
+                                src={`/api/admin/products/photo?key=${encodeURIComponent(line.photoKey)}`}
+                                alt={line.name}
+                                className="h-full w-full object-cover"
+                              />
+                            </button>
                           ) : (
                             <Gem className="h-3.5 w-3.5 text-zinc-300" />
                           )}
@@ -242,11 +262,25 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-2.5">
                           {order.lines[0]?.photoKey ? (
-                            <img
-                              src={`/api/admin/products/photo?key=${encodeURIComponent(order.lines[0].photoKey)}`}
-                              alt={order.lines[0].name}
-                              className="h-9 w-9 shrink-0 rounded-lg border border-zinc-200 object-cover"
-                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                hapticTap();
+                                setEnlargedImage({
+                                  src: `/api/admin/products/photo?key=${encodeURIComponent(order.lines[0].photoKey!)}`,
+                                  title: `${order.lines[0].name} · ${order.lines[0].spec}`,
+                                  subtitle: `× ${order.lines[0].qty}`,
+                                });
+                              }}
+                              aria-label={`Enlarge ${order.lines[0].name} photo`}
+                              className="h-9 w-9 shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-zinc-200 transition hover:opacity-90 active:scale-95"
+                            >
+                              <img
+                                src={`/api/admin/products/photo?key=${encodeURIComponent(order.lines[0].photoKey)}`}
+                                alt={order.lines[0].name}
+                                className="h-full w-full object-cover"
+                              />
+                            </button>
                           ) : (
                             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50">
                               <Gem className="h-3.5 w-3.5 text-zinc-300" />
@@ -322,6 +356,12 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
       <OrderInspectionDrawer
         order={selectedOrder}
         onClose={() => setSelectedOrder(null)}
+      />
+
+      <ImageLightbox
+        image={enlargedImage}
+        onClose={() => setEnlargedImage(null)}
+        zIndexClass="z-[60]"
       />
     </div>
   );

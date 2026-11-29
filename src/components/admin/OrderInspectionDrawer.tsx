@@ -22,7 +22,8 @@ import {
   formatMYR,
   ORDER_STATUS_META,
 } from "@/lib/format";
-import { hapticError, hapticSuccess, hapticWarning } from "@/lib/haptics";
+import { hapticError, hapticSuccess, hapticTap, hapticWarning } from "@/lib/haptics";
+import { ImageLightbox } from "./ImageLightbox";
 import { useLocale } from "./LocaleProvider";
 import { MotionButton } from "./MotionButton";
 
@@ -81,6 +82,11 @@ export function OrderInspectionDrawer({
   const [tracking, setTracking] = useState("");
   const [reviewNote, setReviewNote] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [enlargedImage, setEnlargedImage] = useState<{
+    src: string;
+    title: string;
+    subtitle?: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!order) return;
@@ -337,11 +343,25 @@ export function OrderInspectionDrawer({
                       <div className="flex min-w-0 items-start gap-2.5">
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
                           {line.photoKey ? (
-                            <img
-                              src={`/api/admin/products/photo?key=${encodeURIComponent(line.photoKey)}`}
-                              alt={line.name}
-                              className="h-full w-full object-cover"
-                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                hapticTap();
+                                setEnlargedImage({
+                                  src: `/api/admin/products/photo?key=${encodeURIComponent(line.photoKey!)}`,
+                                  title: `${line.name} · ${line.spec}`,
+                                  subtitle: `× ${line.qty}`,
+                                });
+                              }}
+                              aria-label={`Enlarge ${line.name} photo`}
+                              className="h-full w-full cursor-zoom-in transition hover:opacity-90 active:scale-95"
+                            >
+                              <img
+                                src={`/api/admin/products/photo?key=${encodeURIComponent(line.photoKey)}`}
+                                alt={line.name}
+                                className="h-full w-full object-cover"
+                              />
+                            </button>
                           ) : (
                             <Gem className="h-4 w-4 text-zinc-300" />
                           )}
@@ -506,6 +526,11 @@ export function OrderInspectionDrawer({
           </motion.section>
         </div>
       )}
+      <ImageLightbox
+        image={enlargedImage}
+        onClose={() => setEnlargedImage(null)}
+        zIndexClass="z-[60]"
+      />
     </AnimatePresence>
   );
 }
