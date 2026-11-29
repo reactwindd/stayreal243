@@ -157,6 +157,37 @@ export async function updateProcurementBoughtAction(input: {
   revalidatePath("/admin/procurement");
 }
 
+export async function updateProcurementBatchAction(
+  updates: Array<{ lineId: string; bought: number }>
+) {
+  await requireAdmin();
+  const parsed = z
+    .array(
+      z.object({
+        lineId: z.string().min(1),
+        bought: z.number().int().min(0).max(9999),
+      })
+    )
+    .min(1)
+    .max(200)
+    .parse(updates);
+
+  const db = getDb();
+  const queries = parsed.map((u) =>
+    db
+      .update(orderLines)
+      .set({
+        bought: sql`LEAST(${u.bought}, ${orderLines.qty})`,
+      })
+      .where(eq(orderLines.id, u.lineId))
+  );
+
+  await db.batch([queries[0], ...queries.slice(1)]);
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/procurement");
+}
+
 const productTypeSchema = z.enum(["STANDARD", "RING"]).default("STANDARD");
 
 const caratOptionInputSchema = z.object({

@@ -3,10 +3,20 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ChevronDown, Factory, Gem, Search } from "lucide-react";
-import { updateProcurementBoughtAction } from "@/app/admin/actions";
+import {
+  Check,
+  ChevronDown,
+  Factory,
+  Gem,
+  RotateCcw,
+  Search,
+} from "lucide-react";
+import {
+  updateProcurementBatchAction,
+  updateProcurementBoughtAction,
+} from "@/app/admin/actions";
 import { COST_CURRENCIES, formatCost } from "@/lib/format";
-import { hapticSuccess, hapticTap } from "@/lib/haptics";
+import { hapticError, hapticSuccess, hapticTap, hapticWarning } from "@/lib/haptics";
 import type { ProcurementGroup } from "@/lib/admin-queries";
 import { ImageLightbox } from "./ImageLightbox";
 import { useLocale } from "./LocaleProvider";
@@ -22,6 +32,7 @@ export function ProcurementTable({
   const router = useRouter();
   const { t } = useLocale();
   const [isPending, startTransition] = useTransition();
+  const [actionError, setActionError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [currencyFilter, setCurrencyFilter] = useState("ALL");
   const [onlyRemaining, setOnlyRemaining] = useState(true);
@@ -57,24 +68,57 @@ export function ProcurementTable({
     );
   }
 
-  function markLineOrdered(lineId: string, qty: number) {
+  function setLineBought(lineId: string, bought: number) {
+    setActionError(null);
     startTransition(async () => {
-      await updateProcurementBoughtAction({ lineId, bought: qty });
-      hapticSuccess();
+      try {
+        await updateProcurementBoughtAction({ lineId, bought });
+        if (bought > 0) hapticSuccess();
+        else hapticWarning();
+      } catch (err) {
+        hapticError();
+        setActionError(
+          err instanceof Error ? err.message : "Unable to update procurement status."
+        );
+      }
     });
   }
 
   function markGroupAllOrdered(group: ProcurementGroup) {
+    const updates = group.lines
+      .filter((l) => l.bought < l.qty)
+      .map((l) => ({ lineId: l.lineId, bought: l.qty }));
+    if (updates.length === 0) return;
+    setActionError(null);
     startTransition(async () => {
-      for (const line of group.lines) {
-        if (line.bought < line.qty) {
-          await updateProcurementBoughtAction({
-            lineId: line.lineId,
-            bought: line.qty,
-          });
-        }
+      try {
+        await updateProcurementBatchAction(updates);
+        hapticSuccess();
+      } catch (err) {
+        hapticError();
+        setActionError(
+          err instanceof Error ? err.message : "Unable to mark items as ordered."
+        );
       }
-      hapticSuccess();
+    });
+  }
+
+  function markGroupNotOrdered(group: ProcurementGroup) {
+    const updates = group.lines
+      .filter((l) => l.bought > 0)
+      .map((l) => ({ lineId: l.lineId, bought: 0 }));
+    if (updates.length === 0) return;
+    setActionError(null);
+    startTransition(async () => {
+      try {
+        await updateProcurementBatchAction(updates);
+        hapticWarning();
+      } catch (err) {
+        hapticError();
+        setActionError(
+          err instanceof Error ? err.message : "Unable to reset ordered items."
+        );
+      }
     });
   }
 
@@ -152,6 +196,12 @@ export function ProcurementTable({
           </motion.button>
         </div>
       </div>
+
+      {actionError && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+          {actionError}
+        </div>
+      )}
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center">
@@ -259,7 +309,7 @@ export function ProcurementTable({
                       </button>
                     </div>
 
-                    {group.toOrderQty > 0 && (
+                    {group.toOrderQty > 0 ? (
                       <MotionButton
                         type="button"
                         variant="primary"
@@ -271,7 +321,19 @@ export function ProcurementTable({
                         <Check className="h-3.5 w-3.5 shrink-0" />
                         {t.procurement.markAllOrdered}
                       </MotionButton>
-                    )}
+                    ) : group.boughtQty > 0 ? (
+                      <MotionButton
+                        type="button"
+                        variant="secondary"
+                        haptic="none"
+                        disabled={isPending}
+                        onClick={() => markGroupNotOrdered(group)}
+                        className="shrink-0 rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-700"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                        {t.procurement.markNotOrdered}
+                      </MotionButton>
+                    ) : null}
                   </div>
                 </div>
 
@@ -299,7 +361,7 @@ export function ProcurementTable({
                                 </span>{" "}
                                 · {line.customerName}
                               </div>
-                              <div className="flex shrink-0 items-center gap-2.5">
+                              <div className="flex shrink-0 items-center gap-2">
                                 <span className="text-zinc-500">
                                   {line.bought}/{line.qty}
                                 </span>
@@ -310,7 +372,7 @@ export function ProcurementTable({
                                     haptic="none"
                                     disabled={isPending}
                                     onClick={() =>
-                                      markLineOrdered(line.lineId, line.qty)
+                                      setLineBought(line.lineId, line.qty)
                                     }
                                     className="rounded-lg px-2.5 py-1 text-xs font-medium"
                                   >
@@ -320,6 +382,21 @@ export function ProcurementTable({
                                   <span className="shrink-0 whitespace-nowrap rounded-md bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
                                     {t.procurement.done}
                                   </span>
+                                )}
+                                {line.bought > 0 && (
+                                  <MotionButton
+                                    type="button"
+                                    variant="secondary"
+                                    haptic="none"
+                                    disabled={isPending}
+                                    onClick={() =>
+                                      setLineBought(line.lineId, 0)
+                                    }
+                                    className="rounded-lg px-2.5 py-1 text-xs font-medium text-zinc-600"
+                                  >
+                                    <RotateCcw className="h-3 w-3 shrink-0" />
+                                    {t.procurement.markNotOrdered}
+                                  </MotionButton>
                                 )}
                               </div>
                             </div>
