@@ -238,7 +238,6 @@ export function ProcurementTable({
                   <div className="flex items-center justify-between gap-2 border-t border-zinc-100 pt-2.5">
                     <div className="min-w-0">
                       <p className="truncate text-xs text-zinc-500">
-                        {group.supplier || "—"} ·{" "}
                         <strong className="text-zinc-800">
                           {formatCost(group.costCents, group.costCurrency)}
                         </strong>

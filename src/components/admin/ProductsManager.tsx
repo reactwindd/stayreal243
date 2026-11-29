@@ -1273,23 +1273,6 @@ export function ProductsManager({
                   }
                 />
 
-                <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-zinc-700">
-                    {t.products.fields.supplierLabel}
-                  </span>
-                  <input
-                    value={newStandalone.supplier}
-                    onChange={(e) =>
-                      setNewStandalone((p) => ({
-                        ...p,
-                        supplier: e.target.value,
-                      }))
-                    }
-                    placeholder={t.products.fields.supplierPlaceholder}
-                    className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                  />
-                </label>
-
                 {newProductType === "RING" && (
                   <SizeOptionsEditor
                     sizes={newStandalone.sizeOptions}
@@ -1424,47 +1407,25 @@ export function ProductsManager({
                         }
                       />
 
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <label className="block sm:col-span-2">
-                          <span className="mb-1 block text-xs font-medium text-zinc-700">
-                            {t.products.fields.supplierLabel}
-                          </span>
-                          <input
-                            value={variant.supplier}
-                            onChange={(e) =>
-                              setNewVariants((prev) =>
-                                prev.map((item) =>
-                                  item.uid === variant.uid
-                                    ? { ...item, supplier: e.target.value }
-                                    : item
-                                )
+                      <label className="block">
+                        <span className="mb-1 block text-xs font-medium text-zinc-700">
+                          {t.products.specNotesLabel}
+                        </span>
+                        <input
+                          value={variant.specNotes}
+                          onChange={(e) =>
+                            setNewVariants((prev) =>
+                              prev.map((item) =>
+                                item.uid === variant.uid
+                                  ? { ...item, specNotes: e.target.value }
+                                  : item
                               )
-                            }
-                            placeholder={t.products.fields.supplierPlaceholder}
-                            className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                          />
-                        </label>
-
-                        <label className="block sm:col-span-2">
-                          <span className="mb-1 block text-xs font-medium text-zinc-700">
-                            {t.products.specNotesLabel}
-                          </span>
-                          <input
-                            value={variant.specNotes}
-                            onChange={(e) =>
-                              setNewVariants((prev) =>
-                                prev.map((item) =>
-                                  item.uid === variant.uid
-                                    ? { ...item, specNotes: e.target.value }
-                                    : item
-                                )
-                              )
-                            }
-                            placeholder={t.products.specNotesPlaceholder}
-                            className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                          />
-                        </label>
-                      </div>
+                            )
+                          }
+                          placeholder={t.products.specNotesPlaceholder}
+                          className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
+                        />
+                      </label>
                     </div>
 
                     {newProductType === "RING" && (
@@ -1763,7 +1724,12 @@ export function ProductsManager({
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-semibold text-zinc-900">
-                            {summaryGroup.standalone.supplier || "—"}
+                            {summaryGroup.standalone.caratOptions?.length
+                              ? `${summaryGroup.standalone.caratOptions.length} ${t.products.caratCount}`
+                              : formatCost(
+                                  summaryGroup.standalone.costCents,
+                                  summaryGroup.standalone.costCurrency
+                                )}
                           </p>
                           {summaryGroup.productType === "RING" &&
                             summaryGroup.standalone.caratSize &&
@@ -1778,14 +1744,6 @@ export function ProductsManager({
                             </span>
                           )}
                         </div>
-                        {!(summaryGroup.standalone.caratOptions?.length) && (
-                          <p className="text-xs text-zinc-500">
-                            {formatCost(
-                              summaryGroup.standalone.costCents,
-                              summaryGroup.standalone.costCurrency
-                            )}
-                          </p>
-                        )}
                       </div>
                       {!(summaryGroup.standalone.caratOptions?.length) && (
                         <span className="shrink-0 text-sm font-bold text-zinc-900">
@@ -1863,7 +1821,6 @@ export function ProductsManager({
                                   setEnlargedImage({
                                     src: `/api/admin/products/photo?key=${encodeURIComponent(v.photoKey!)}`,
                                     title: `${v.name} · ${v.spec}`,
-                                    subtitle: v.supplier || undefined,
                                   });
                                 }}
                                 className="h-full w-full cursor-zoom-in"
@@ -1898,7 +1855,6 @@ export function ProductsManager({
                               </div>
                               {!(v.caratOptions?.length) && (
                                 <p className="truncate text-xs text-zinc-500">
-                                  {v.supplier || "—"} ·{" "}
                                   {formatCost(v.costCents, v.costCurrency)}
                                 </p>
                               )}
@@ -2129,22 +2085,6 @@ export function ProductsManager({
 
               <label className="block">
                 <span className="mb-1 block text-xs font-medium text-zinc-700">
-                  {t.products.fields.supplierLabel}
-                </span>
-                <input
-                  value={singleVariant.supplier}
-                  onChange={(e) =>
-                    setSingleVariant((p) => ({
-                      ...p,
-                      supplier: e.target.value,
-                    }))
-                  }
-                  placeholder={t.products.fields.supplierPlaceholder}
-                  className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-zinc-700">
                   {t.products.specNotesLabel}
                 </span>
                 <input
@@ -2319,19 +2259,6 @@ export function ProductsManager({
                   caratOptions={editStandaloneCarats}
                   onChangeCaratOptions={setEditStandaloneCarats}
                 />
-
-                <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-zinc-700">
-                    {t.products.fields.supplierLabel}
-                  </span>
-                  <input
-                    value={editStandaloneSupplier}
-                    onChange={(e) =>
-                      setEditStandaloneSupplier(e.target.value)
-                    }
-                    className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                  />
-                </label>
 
                 {editProductType === "RING" && (
                   <SizeOptionsEditor
@@ -2521,17 +2448,6 @@ export function ProductsManager({
                 caratOptions={vCaratOptions}
                 onChangeCaratOptions={setVCaratOptions}
               />
-
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-zinc-700">
-                  {t.products.fields.supplierLabel}
-                </span>
-                <input
-                  value={vSupplier}
-                  onChange={(e) => setVSupplier(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-                />
-              </label>
 
               <label className="block">
                 <span className="mb-1 block text-xs font-medium text-zinc-700">

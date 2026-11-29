@@ -335,22 +335,20 @@ export function ProductPickerModal({
                                   ? `${variant.caratSize} · ${variant.spec}`
                                   : variant.spec}
                               </p>
-                              {(variant.caratOptions?.length || variant.supplier) && (
-                                <p
-                                  className={`truncate text-xs ${
-                                    isSelected
-                                      ? "text-zinc-300"
-                                      : "text-zinc-500"
-                                  }`}
-                                >
-                                  {variant.caratOptions &&
-                                  variant.caratOptions.length > 0
-                                    ? variant.caratOptions
-                                        .map((c) => c.label)
-                                        .join(" / ")
-                                    : variant.supplier}
-                                </p>
-                              )}
+                              {variant.caratOptions &&
+                                variant.caratOptions.length > 0 && (
+                                  <p
+                                    className={`truncate text-xs ${
+                                      isSelected
+                                        ? "text-zinc-300"
+                                        : "text-zinc-500"
+                                    }`}
+                                  >
+                                    {variant.caratOptions
+                                      .map((c) => c.label)
+                                      .join(" / ")}
+                                  </p>
+                                )}
                             </div>
                           </div>
                           <span className="shrink-0 text-sm font-semibold">
