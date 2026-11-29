@@ -150,9 +150,31 @@ export async function updateProcurementBoughtAction(input: {
 
 const productTypeSchema = z.enum(["STANDARD", "RING"]).default("STANDARD");
 
+const caratOptionInputSchema = z.object({
+  label: z.string().trim().max(60),
+  costAmount: z.string().default("0"),
+  priceMYR: z.string().default("0"),
+});
+
+function normalizeCaratOptions(
+  isRing: boolean,
+  options?: Array<z.infer<typeof caratOptionInputSchema>> | null
+) {
+  if (!isRing || !options || options.length === 0) return null;
+  const cleaned = options
+    .map((o) => ({
+      label: o.label.trim(),
+      costCents: toCents(o.costAmount || "0"),
+      priceCents: toCents(o.priceMYR || "0"),
+    }))
+    .filter((o) => o.label.length > 0);
+  return cleaned.length > 0 ? cleaned : null;
+}
+
 const variantInputSchema = z.object({
   spec: z.string().trim().max(160).default(""),
   caratSize: z.string().trim().max(60).default(""),
+  caratOptions: z.array(caratOptionInputSchema).max(30).nullable().optional(),
   supplier: z.string().trim().max(160).default(""),
   costAmount: z.string(),
   costCurrency: z.string().trim().regex(/^[A-Z]{3}$/),
@@ -166,6 +188,7 @@ const variantInputSchema = z.object({
 
 const standaloneInputSchema = z.object({
   caratSize: z.string().trim().max(60).default(""),
+  caratOptions: z.array(caratOptionInputSchema).max(30).nullable().optional(),
   supplier: z.string().trim().max(160).default(""),
   costAmount: z.string().default("0"),
   costCurrency: z
@@ -250,20 +273,29 @@ export async function createProductWithVariantsAction(input: {
 
   if (parsed.variants.length > 0) {
     for (const v of parsed.variants) {
-      const resolvedSpec = v.spec || (isRing ? v.caratSize : "") || "Standard";
+      const carats = normalizeCaratOptions(isRing, v.caratOptions);
+      const baseCost = carats
+        ? carats[0].costCents
+        : toCents(v.costAmount || "0");
+      const basePrice = carats
+        ? carats[0].priceCents
+        : toCents(v.priceMYR || "0");
+      const resolvedSpec =
+        v.spec || (isRing ? v.caratSize || carats?.[0]?.label : "") || "Standard";
       await db.insert(products).values({
         name: parsed.name,
         spec: resolvedSpec,
         productType: parsed.productType,
-        caratSize: isRing ? v.caratSize : "",
+        caratSize: isRing && !carats ? v.caratSize : "",
+        caratOptions: carats,
         supplier: v.supplier,
         category: parsed.category,
         salesCategory: parsed.category,
         productNotes: parsed.productNotes?.trim() ?? "",
         specNotes: v.specNotes?.trim() ?? "",
-        costCents: toCents(v.costAmount || "0"),
+        costCents: baseCost,
         costCurrency: v.costCurrency,
-        priceCents: toCents(v.priceMYR || "0"),
+        priceCents: basePrice,
         active: v.active,
         ringSizes:
           isRing && v.sizeOptions && v.sizeOptions.length > 0
@@ -279,19 +311,27 @@ export async function createProductWithVariantsAction(input: {
     }
   } else {
     const s = parsed.standalone;
+    const carats = normalizeCaratOptions(isRing, s?.caratOptions);
+    const baseCost = carats
+      ? carats[0].costCents
+      : toCents(s?.costAmount || "0");
+    const basePrice = carats
+      ? carats[0].priceCents
+      : toCents(s?.priceMYR || "0");
     await db.insert(products).values({
       name: parsed.name,
       spec: "",
       productType: parsed.productType,
-      caratSize: isRing ? s?.caratSize ?? "" : "",
+      caratSize: isRing && !carats ? s?.caratSize ?? "" : "",
+      caratOptions: carats,
       supplier: s?.supplier ?? "",
       category: parsed.category,
       salesCategory: parsed.category,
       productNotes: parsed.productNotes?.trim() ?? "",
       specNotes: "",
-      costCents: toCents(s?.costAmount || "0"),
+      costCents: baseCost,
       costCurrency: s?.costCurrency ?? "CNY",
-      priceCents: toCents(s?.priceMYR || "0"),
+      priceCents: basePrice,
       active: s?.active ?? true,
       ringSizes:
         isRing && s?.sizeOptions && s.sizeOptions.length > 0
@@ -368,14 +408,22 @@ export async function updateProductGroupMetaAction(input: {
 
   if (parsed.standalone) {
     const s = parsed.standalone;
+    const carats = normalizeCaratOptions(isRing, s.caratOptions);
+    const baseCost = carats
+      ? carats[0].costCents
+      : toCents(s.costAmount || "0");
+    const basePrice = carats
+      ? carats[0].priceCents
+      : toCents(s.priceMYR || "0");
     await db
       .update(products)
       .set({
-        caratSize: isRing ? s.caratSize : "",
+        caratSize: isRing && !carats ? s.caratSize : "",
+        caratOptions: carats,
         supplier: s.supplier,
-        costCents: toCents(s.costAmount || "0"),
+        costCents: baseCost,
         costCurrency: s.costCurrency,
-        priceCents: toCents(s.priceMYR || "0"),
+        priceCents: basePrice,
         ringSizes:
           isRing && s.sizeOptions && s.sizeOptions.length > 0
             ? s.sizeOptions
@@ -398,6 +446,7 @@ export async function upsertProductAction(input: {
   spec: string;
   productType?: "STANDARD" | "RING";
   caratSize?: string;
+  caratOptions?: Array<z.infer<typeof caratOptionInputSchema>> | null;
   supplier: string;
   category: string;
   salesCategory: string;
@@ -422,6 +471,7 @@ export async function upsertProductAction(input: {
       spec: z.string().trim().max(160),
       productType: productTypeSchema,
       caratSize: z.string().trim().max(60).default(""),
+      caratOptions: z.array(caratOptionInputSchema).max(30).nullable().optional(),
       supplier: z.string().trim().max(160),
       category: z.string().trim().max(60),
       salesCategory: z.string().trim().max(60),
@@ -448,8 +498,15 @@ export async function upsertProductAction(input: {
   await ensureCategoryExists(db, parsed.category);
 
   const isRing = parsed.productType === "RING";
+  const carats = normalizeCaratOptions(isRing, parsed.caratOptions);
+  const baseCost = carats
+    ? carats[0].costCents
+    : toCents(parsed.costAmount || "0");
+  const basePrice = carats
+    ? carats[0].priceCents
+    : toCents(parsed.priceMYR || "0");
   const resolvedSpec =
-    parsed.spec || (isRing ? parsed.caratSize : "") || "";
+    parsed.spec || (isRing ? parsed.caratSize || carats?.[0]?.label : "") || "";
   const hasPhotoUpdate =
     parsed.coverPhotoKeys !== undefined || parsed.coverPhotoKey !== undefined;
   const normalized = hasPhotoUpdate
@@ -460,13 +517,14 @@ export async function upsertProductAction(input: {
     name: parsed.name,
     spec: resolvedSpec,
     productType: parsed.productType,
-    caratSize: isRing ? parsed.caratSize : "",
+    caratSize: isRing && !carats ? parsed.caratSize : "",
+    ...(parsed.caratOptions !== undefined ? { caratOptions: carats } : {}),
     supplier: parsed.supplier,
     category: parsed.category,
     salesCategory: parsed.salesCategory || parsed.category,
-    costCents: toCents(parsed.costAmount || "0"),
+    costCents: baseCost,
     costCurrency: parsed.costCurrency,
-    priceCents: toCents(parsed.priceMYR || "0"),
+    priceCents: basePrice,
     active: parsed.active,
     ringSizes:
       isRing && parsed.sizeOptions && parsed.sizeOptions.length > 0
@@ -623,6 +681,7 @@ export async function createManualOrderAction(input: {
   notes: string;
   productId: string;
   qty: number;
+  caratLabel?: string;
   ringSize?: string;
   customSize?: string;
   customColor?: string;
@@ -642,6 +701,7 @@ export async function createManualOrderAction(input: {
       notes: z.string().trim().max(1200),
       productId: z.string().min(1),
       qty: z.number().int().min(1).max(9999),
+      caratLabel: z.string().max(60).optional(),
       ringSize: z.string().max(30).optional(),
       customSize: z.string().max(100).optional(),
       customColor: z.string().max(100).optional(),
@@ -683,7 +743,23 @@ export async function createManualOrderAction(input: {
     reviewedAt: new Date(),
   });
 
-  const carat = product.productType === "RING" ? product.caratSize.trim() : "";
+  const selectedCarat =
+    product.caratOptions && product.caratOptions.length > 0
+      ? product.caratOptions.find(
+          (c) => c.label === (parsed.caratLabel ?? "").trim()
+        ) ?? product.caratOptions[0]
+      : undefined;
+
+  const carat =
+    selectedCarat?.label ??
+    (product.productType === "RING" ? product.caratSize.trim() : "");
+  const unitCostCents = selectedCarat
+    ? selectedCarat.costCents
+    : product.costCents;
+  const unitPriceCents = selectedCarat
+    ? selectedCarat.priceCents
+    : product.priceCents;
+
   const baseSpec = product.spec.trim();
   const lineSpec =
     carat && baseSpec && carat.toLowerCase() !== baseSpec.toLowerCase()
@@ -699,9 +775,9 @@ export async function createManualOrderAction(input: {
     salesCategory: product.salesCategory || product.category,
     qty: parsed.qty,
     bought: 0,
-    costCents: product.costCents,
+    costCents: unitCostCents,
     costCurrency: product.costCurrency,
-    priceCents: product.priceCents,
+    priceCents: unitPriceCents,
     ringSize: parsed.ringSize ?? "",
     customSize: parsed.customSize?.trim() ?? "",
     customColor: parsed.customColor?.trim() ?? "",

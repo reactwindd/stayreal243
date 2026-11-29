@@ -2,6 +2,7 @@ export const COST_CURRENCIES = ["CNY", "KRW", "MYR"] as const;
 export type CostCurrency = (typeof COST_CURRENCIES)[number] | string;
 
 export const RING_SIZES = Array.from({ length: 12 }, (_, i) => String(i + 11));
+export const CARAT_PRESETS = ["50分", "1ct", "2ct", "3ct", "5ct"] as const;
 
 export function todayMY(): string {
   return new Intl.DateTimeFormat("sv-SE", {

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Gem, Search, X } from "lucide-react";
+import type { CaratOption } from "@/db/schema";
 import { formatMYR } from "@/lib/format";
 import { hapticTap } from "@/lib/haptics";
 import { ImageLightbox } from "./ImageLightbox";
@@ -13,6 +14,7 @@ export interface PickerProductOption {
   spec: string;
   productType?: string;
   caratSize?: string;
+  caratOptions?: CaratOption[] | null;
   supplier: string;
   category: string;
   salesCategory: string;
@@ -76,7 +78,14 @@ export function ProductPickerModal({
       if (categoryFilter !== "ALL" && cat !== categoryFilter) continue;
       if (
         q &&
-        ![p.name, p.spec, p.caratSize ?? "", p.supplier, cat]
+        ![
+          p.name,
+          p.spec,
+          p.caratSize ?? "",
+          ...(p.caratOptions?.map((c) => c.label) ?? []),
+          p.supplier,
+          cat,
+        ]
           .join(" ")
           .toLowerCase()
           .includes(q)
@@ -178,6 +187,17 @@ export function ProductPickerModal({
               if (group.variants.length === 0 && group.standalone) {
                 const standalone = group.standalone;
                 const isSelected = standalone.id === selectedId;
+                const carats = standalone.caratOptions ?? [];
+                const prices =
+                  carats.length > 0
+                    ? carats.map((c) => c.priceCents)
+                    : [standalone.priceCents];
+                const minP = Math.min(...prices);
+                const maxP = Math.max(...prices);
+                const priceSummary =
+                  minP === maxP
+                    ? formatMYR(minP)
+                    : `${formatMYR(minP)} – ${formatMYR(maxP)}`;
                 return (
                   <button
                     key={group.name}
@@ -213,12 +233,15 @@ export function ProductPickerModal({
                             isSelected ? "text-zinc-300" : "text-zinc-500"
                           }`}
                         >
-                          {group.category || "—"} · {t.products.noVariantsBadge}
+                          {group.category || "—"} ·{" "}
+                          {carats.length > 0
+                            ? carats.map((c) => c.label).join(" / ")
+                            : t.products.noVariantsBadge}
                         </p>
                       </div>
                     </div>
                     <span className="shrink-0 text-sm font-semibold">
-                      {formatMYR(standalone.priceCents)}
+                      {priceSummary}
                     </span>
                   </button>
                 );
@@ -306,12 +329,13 @@ export function ProductPickerModal({
                               <p className="truncate text-sm font-medium">
                                 {variant.productType === "RING" &&
                                 variant.caratSize &&
+                                !(variant.caratOptions?.length) &&
                                 variant.caratSize.toLowerCase() !==
                                   variant.spec.toLowerCase()
                                   ? `${variant.caratSize} · ${variant.spec}`
                                   : variant.spec}
                               </p>
-                              {variant.supplier && (
+                              {(variant.caratOptions?.length || variant.supplier) && (
                                 <p
                                   className={`truncate text-xs ${
                                     isSelected
@@ -319,13 +343,24 @@ export function ProductPickerModal({
                                       : "text-zinc-500"
                                   }`}
                                 >
-                                  {variant.supplier}
+                                  {variant.caratOptions &&
+                                  variant.caratOptions.length > 0
+                                    ? variant.caratOptions
+                                        .map((c) => c.label)
+                                        .join(" / ")
+                                    : variant.supplier}
                                 </p>
                               )}
                             </div>
                           </div>
                           <span className="shrink-0 text-sm font-semibold">
-                            {formatMYR(variant.priceCents)}
+                            {variant.caratOptions &&
+                            variant.caratOptions.length > 1
+                              ? `${formatMYR(Math.min(...variant.caratOptions.map((c) => c.priceCents)))}+`
+                              : formatMYR(
+                                  variant.caratOptions?.[0]?.priceCents ??
+                                    variant.priceCents
+                                )}
                           </span>
                         </button>
                       );

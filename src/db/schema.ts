@@ -112,6 +112,12 @@ export const categories = pgTable("categories", {
   createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
 });
 
+export interface CaratOption {
+  label: string;
+  costCents: number;
+  priceCents: number;
+}
+
 export const products = pgTable("products", {
   id: text("id")
     .primaryKey()
@@ -132,6 +138,7 @@ export const products = pgTable("products", {
   active: boolean("active").notNull().default(true),
   productType: text("product_type").notNull().default("STANDARD"),
   caratSize: text("carat_size").notNull().default(""),
+  caratOptions: jsonb("carat_options").$type<CaratOption[] | null>(),
   ringSizes: jsonb("ring_sizes").$type<string[] | null>(),
   ringOtherSize: boolean("ring_other_size").notNull().default(true),
   coverPhotoKey: text("cover_photo_key"),

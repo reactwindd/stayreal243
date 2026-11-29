@@ -28,6 +28,11 @@ import {
   hapticTap,
   hapticWarning,
 } from "@/lib/haptics";
+import type { CaratOption } from "@/db/schema";
+import {
+  CaratOptionsEditor,
+  type CaratDraftRow,
+} from "./CaratOptionsEditor";
 import { FloatingSheet } from "./FloatingSheet";
 import { ImageLightbox } from "./ImageLightbox";
 import { useLocale } from "./LocaleProvider";
@@ -41,6 +46,7 @@ interface ProductRow {
   spec: string;
   productType: string;
   caratSize: string;
+  caratOptions: CaratOption[] | null;
   supplier: string;
   category: string;
   salesCategory: string;
@@ -86,6 +92,7 @@ interface VariantDraft {
   uid: string;
   spec: string;
   caratSize: string;
+  caratOptions: CaratDraftRow[];
   supplier: string;
   costCurrency: string;
   costAmount: string;
@@ -104,6 +111,7 @@ function emptyVariantDraft(): VariantDraft {
     uid: crypto.randomUUID(),
     spec: "",
     caratSize: "",
+    caratOptions: [],
     supplier: "",
     costCurrency: "CNY",
     costAmount: "0",
@@ -116,6 +124,16 @@ function emptyVariantDraft(): VariantDraft {
     file: null,
     preview: null,
   };
+}
+
+function toCaratDrafts(options?: CaratOption[] | null): CaratDraftRow[] {
+  if (!options || options.length === 0) return [];
+  return options.map((o) => ({
+    uid: crypto.randomUUID(),
+    label: o.label,
+    costAmount: (o.costCents / 100).toFixed(2),
+    priceMYR: (o.priceCents / 100).toFixed(2),
+  }));
 }
 
 function detectRingType(categoryName: string): "STANDARD" | "RING" {
@@ -347,6 +365,9 @@ export function ProductsManager({
   const [groupNotes, setGroupNotes] = useState("");
   const [editGallery, setEditGallery] = useState<ProductPhotoItem[]>([]);
   const [editStandaloneCarat, setEditStandaloneCarat] = useState("");
+  const [editStandaloneCarats, setEditStandaloneCarats] = useState<
+    CaratDraftRow[]
+  >([]);
   const [editStandaloneSupplier, setEditStandaloneSupplier] = useState("");
   const [editStandaloneCurrency, setEditStandaloneCurrency] = useState("CNY");
   const [editStandaloneCost, setEditStandaloneCost] = useState("0");
@@ -360,6 +381,7 @@ export function ProductsManager({
   const [editingVariant, setEditingVariant] = useState<ProductRow | null>(null);
   const [vSpec, setVSpec] = useState("");
   const [vCaratSize, setVCaratSize] = useState("");
+  const [vCaratOptions, setVCaratOptions] = useState<CaratDraftRow[]>([]);
   const [vSupplier, setVSupplier] = useState("");
   const [vCostCurrency, setVCostCurrency] = useState("CNY");
   const [vCostAmount, setVCostAmount] = useState("0");
@@ -414,7 +436,14 @@ export function ProductsManager({
       if (currencyFilter !== "ALL" && p.costCurrency !== currencyFilter)
         return false;
       if (!q) return true;
-      return [p.name, p.spec, p.caratSize, p.supplier, cat]
+      return [
+        p.name,
+        p.spec,
+        p.caratSize,
+        ...(p.caratOptions?.map((c) => c.label) ?? []),
+        p.supplier,
+        cat,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(q);
@@ -544,6 +573,7 @@ export function ProductsManager({
     if (group.variants.length === 0 && group.standalone) {
       const s = group.standalone;
       setEditStandaloneCarat(s.caratSize || "");
+      setEditStandaloneCarats(toCaratDrafts(s.caratOptions));
       setEditStandaloneSupplier(s.supplier);
       setEditStandaloneCurrency(s.costCurrency || "CNY");
       setEditStandaloneCost((s.costCents / 100).toFixed(2));
@@ -559,6 +589,7 @@ export function ProductsManager({
     setEditingVariant(v);
     setVSpec(v.spec);
     setVCaratSize(v.caratSize || "");
+    setVCaratOptions(toCaratDrafts(v.caratOptions));
     setVSupplier(v.supplier);
     setVCostCurrency(v.costCurrency || "CNY");
     setVCostAmount((v.costCents / 100).toFixed(2));
@@ -601,6 +632,14 @@ export function ProductsManager({
               return {
                 spec: v.spec,
                 caratSize: newProductType === "RING" ? v.caratSize : "",
+                caratOptions:
+                  newProductType === "RING" && v.caratOptions.length > 0
+                    ? v.caratOptions.map((c) => ({
+                        label: c.label,
+                        costAmount: c.costAmount || "0",
+                        priceMYR: c.priceMYR || "0",
+                      }))
+                    : null,
                 supplier: v.supplier,
                 costAmount: v.costAmount || "0",
                 costCurrency: v.costCurrency,
@@ -637,6 +676,15 @@ export function ProductsManager({
             standalone: {
               caratSize:
                 newProductType === "RING" ? newStandalone.caratSize : "",
+              caratOptions:
+                newProductType === "RING" &&
+                newStandalone.caratOptions.length > 0
+                  ? newStandalone.caratOptions.map((c) => ({
+                      label: c.label,
+                      costAmount: c.costAmount || "0",
+                      priceMYR: c.priceMYR || "0",
+                    }))
+                  : null,
               supplier: newStandalone.supplier,
               costAmount: newStandalone.costAmount || "0",
               costCurrency: newStandalone.costCurrency,
@@ -678,6 +726,14 @@ export function ProductsManager({
           spec: singleVariant.spec,
           productType: addVariantTarget.productType,
           caratSize: isRing ? singleVariant.caratSize : "",
+          caratOptions:
+            isRing && singleVariant.caratOptions.length > 0
+              ? singleVariant.caratOptions.map((c) => ({
+                  label: c.label,
+                  costAmount: c.costAmount || "0",
+                  priceMYR: c.priceMYR || "0",
+                }))
+              : null,
           supplier: singleVariant.supplier,
           category: addVariantTarget.category,
           salesCategory: addVariantTarget.category,
@@ -720,6 +776,15 @@ export function ProductsManager({
                 id: editingGroup.standalone.id,
                 caratSize:
                   editProductType === "RING" ? editStandaloneCarat : "",
+                caratOptions:
+                  editProductType === "RING" &&
+                  editStandaloneCarats.length > 0
+                    ? editStandaloneCarats.map((c) => ({
+                        label: c.label,
+                        costAmount: c.costAmount || "0",
+                        priceMYR: c.priceMYR || "0",
+                      }))
+                    : null,
                 supplier: editStandaloneSupplier,
                 costCurrency: editStandaloneCurrency,
                 costAmount: editStandaloneCost || "0",
@@ -780,6 +845,14 @@ export function ProductsManager({
           spec: vSpec,
           productType: isRing ? "RING" : "STANDARD",
           caratSize: isRing ? vCaratSize : "",
+          caratOptions:
+            isRing && vCaratOptions.length > 0
+              ? vCaratOptions.map((c) => ({
+                  label: c.label,
+                  costAmount: c.costAmount || "0",
+                  priceMYR: c.priceMYR || "0",
+                }))
+              : null,
           supplier: vSupplier,
           category: editingVariant.category,
           salesCategory: editingVariant.salesCategory || editingVariant.category,
@@ -896,21 +969,38 @@ export function ProductsManager({
           </div>
         ) : (
           groupedProducts.map((group) => {
-            const prices = group.variants.map((v) => v.priceCents);
-            const minPrice =
-              prices.length > 0
-                ? Math.min(...prices)
-                : group.standalone?.priceCents ?? 0;
-            const maxPrice =
-              prices.length > 0
-                ? Math.max(...prices)
-                : group.standalone?.priceCents ?? 0;
+            const prices: number[] = [];
+            for (const v of group.variants) {
+              if (v.caratOptions && v.caratOptions.length > 0) {
+                for (const c of v.caratOptions) prices.push(c.priceCents);
+              } else {
+                prices.push(v.priceCents);
+              }
+            }
+            if (prices.length === 0 && group.standalone) {
+              if (
+                group.standalone.caratOptions &&
+                group.standalone.caratOptions.length > 0
+              ) {
+                for (const c of group.standalone.caratOptions) {
+                  prices.push(c.priceCents);
+                }
+              } else {
+                prices.push(group.standalone.priceCents);
+              }
+            }
+            const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
+            const maxPrice = prices.length > 0 ? Math.max(...prices) : 0;
             const priceText =
               group.variants.length === 0 && minPrice === 0
                 ? t.products.unpriced
                 : minPrice === maxPrice
                   ? formatMYR(minPrice)
                   : `${formatMYR(minPrice)} – ${formatMYR(maxPrice)}`;
+            const standaloneCaratCount =
+              group.variants.length === 0
+                ? group.standalone?.caratOptions?.length ?? 0
+                : 0;
 
             return (
               <article
@@ -971,7 +1061,9 @@ export function ProductsManager({
                       <p className="truncate text-xs text-zinc-500">
                         {group.category || "—"} ·{" "}
                         {group.variants.length === 0
-                          ? t.products.noVariantsBadge
+                          ? standaloneCaratCount > 0
+                            ? `${standaloneCaratCount} ${t.products.caratCount}`
+                            : t.products.noVariantsBadge
                           : `${group.variants.length} ${t.products.variantsCount}`}{" "}
                         · {priceText}
                       </p>
@@ -1157,99 +1249,46 @@ export function ProductsManager({
 
             {!createHasVariants ? (
               <div className="space-y-3 rounded-2xl border border-zinc-200 bg-zinc-50/60 p-4">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {newProductType === "RING" && (
-                    <label className="block sm:col-span-2">
-                      <span className="mb-1 block text-xs font-medium text-zinc-700">
-                        {t.products.caratLabel}
-                      </span>
-                      <input
-                        value={newStandalone.caratSize}
-                        onChange={(e) =>
-                          setNewStandalone((p) => ({
-                            ...p,
-                            caratSize: e.target.value,
-                          }))
-                        }
-                        placeholder={t.products.caratPlaceholder}
-                        className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm"
-                      />
-                    </label>
-                  )}
+                <CaratOptionsEditor
+                  isRing={newProductType === "RING"}
+                  costCurrency={newStandalone.costCurrency}
+                  onChangeCostCurrency={(next) =>
+                    setNewStandalone((p) => ({ ...p, costCurrency: next }))
+                  }
+                  fixedCostAmount={newStandalone.costAmount}
+                  onChangeFixedCostAmount={(next) =>
+                    setNewStandalone((p) => ({ ...p, costAmount: next }))
+                  }
+                  fixedPriceMYR={newStandalone.priceMYR}
+                  onChangeFixedPriceMYR={(next) =>
+                    setNewStandalone((p) => ({ ...p, priceMYR: next }))
+                  }
+                  fixedCaratLabel={newStandalone.caratSize}
+                  onChangeFixedCaratLabel={(next) =>
+                    setNewStandalone((p) => ({ ...p, caratSize: next }))
+                  }
+                  caratOptions={newStandalone.caratOptions}
+                  onChangeCaratOptions={(next) =>
+                    setNewStandalone((p) => ({ ...p, caratOptions: next }))
+                  }
+                />
 
-                  <div className="block">
-                    <span className="mb-1 block text-xs font-medium text-zinc-700">
-                      {t.products.fields.costLabel}
-                    </span>
-                    <div className="flex gap-2">
-                      <select
-                        value={newStandalone.costCurrency}
-                        onChange={(e) =>
-                          setNewStandalone((p) => ({
-                            ...p,
-                            costCurrency: e.target.value,
-                          }))
-                        }
-                        className="rounded-xl border border-zinc-300 bg-white px-2.5 py-2 text-sm font-medium"
-                      >
-                        {COST_CURRENCIES.map((c) => (
-                          <option key={c} value={c}>
-                            {c === "CNY" ? "RMB" : c}
-                          </option>
-                        ))}
-                      </select>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={newStandalone.costAmount}
-                        onChange={(e) =>
-                          setNewStandalone((p) => ({
-                            ...p,
-                            costAmount: e.target.value,
-                          }))
-                        }
-                        className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                      />
-                    </div>
-                  </div>
-
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-zinc-700">
-                      {t.products.fields.priceLabel}
-                    </span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={newStandalone.priceMYR}
-                      onChange={(e) =>
-                        setNewStandalone((p) => ({
-                          ...p,
-                          priceMYR: e.target.value,
-                        }))
-                      }
-                      className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                    />
-                  </label>
-
-                  <label className="block sm:col-span-2">
-                    <span className="mb-1 block text-xs font-medium text-zinc-700">
-                      {t.products.fields.supplierLabel}
-                    </span>
-                    <input
-                      value={newStandalone.supplier}
-                      onChange={(e) =>
-                        setNewStandalone((p) => ({
-                          ...p,
-                          supplier: e.target.value,
-                        }))
-                      }
-                      placeholder={t.products.fields.supplierPlaceholder}
-                      className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                    />
-                  </label>
-                </div>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-zinc-700">
+                    {t.products.fields.supplierLabel}
+                  </span>
+                  <input
+                    value={newStandalone.supplier}
+                    onChange={(e) =>
+                      setNewStandalone((p) => ({
+                        ...p,
+                        supplier: e.target.value,
+                      }))
+                    }
+                    placeholder={t.products.fields.supplierPlaceholder}
+                    className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
+                  />
+                </label>
 
                 {newProductType === "RING" && (
                   <SizeOptionsEditor
@@ -1305,40 +1344,17 @@ export function ProductsManager({
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      {newProductType === "RING" && (
-                        <label className="block">
-                          <span className="mb-1 block text-xs font-medium text-zinc-700">
-                            {t.products.caratLabel}
-                          </span>
-                          <input
-                            required={!variant.spec.trim()}
-                            value={variant.caratSize}
-                            onChange={(e) =>
-                              setNewVariants((prev) =>
-                                prev.map((item) =>
-                                  item.uid === variant.uid
-                                    ? { ...item, caratSize: e.target.value }
-                                    : item
-                                )
-                              )
-                            }
-                            placeholder={t.products.caratPlaceholder}
-                            className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm"
-                          />
-                        </label>
-                      )}
-
-                      <label
-                        className={`block ${
-                          newProductType === "RING" ? "" : "sm:col-span-2"
-                        }`}
-                      >
+                    <div className="space-y-3">
+                      <label className="block">
                         <span className="mb-1 block text-xs font-medium text-zinc-700">
                           {t.products.fields.specLabel}
                         </span>
                         <input
-                          required={newProductType !== "RING" || !variant.caratSize.trim()}
+                          required={
+                            newProductType !== "RING" ||
+                            (!variant.caratSize.trim() &&
+                              variant.caratOptions.length === 0)
+                          }
                           value={variant.spec}
                           onChange={(e) =>
                             setNewVariants((prev) =>
@@ -1354,110 +1370,101 @@ export function ProductsManager({
                         />
                       </label>
 
-                      <div className="block">
-                        <span className="mb-1 block text-xs font-medium text-zinc-700">
-                          {t.products.fields.costLabel}
-                        </span>
-                        <div className="flex gap-2">
-                          <select
-                            value={variant.costCurrency}
-                            onChange={(e) =>
-                              setNewVariants((prev) =>
-                                prev.map((item) =>
-                                  item.uid === variant.uid
-                                    ? { ...item, costCurrency: e.target.value }
-                                    : item
-                                )
-                              )
-                            }
-                            className="rounded-xl border border-zinc-300 bg-white px-2.5 py-2 text-sm font-medium"
-                          >
-                            {COST_CURRENCIES.map((c) => (
-                              <option key={c} value={c}>
-                                {c === "CNY" ? "RMB" : c}
-                              </option>
-                            ))}
-                          </select>
+                      <CaratOptionsEditor
+                        isRing={newProductType === "RING"}
+                        costCurrency={variant.costCurrency}
+                        onChangeCostCurrency={(next) =>
+                          setNewVariants((prev) =>
+                            prev.map((item) =>
+                              item.uid === variant.uid
+                                ? { ...item, costCurrency: next }
+                                : item
+                            )
+                          )
+                        }
+                        fixedCostAmount={variant.costAmount}
+                        onChangeFixedCostAmount={(next) =>
+                          setNewVariants((prev) =>
+                            prev.map((item) =>
+                              item.uid === variant.uid
+                                ? { ...item, costAmount: next }
+                                : item
+                            )
+                          )
+                        }
+                        fixedPriceMYR={variant.priceMYR}
+                        onChangeFixedPriceMYR={(next) =>
+                          setNewVariants((prev) =>
+                            prev.map((item) =>
+                              item.uid === variant.uid
+                                ? { ...item, priceMYR: next }
+                                : item
+                            )
+                          )
+                        }
+                        fixedCaratLabel={variant.caratSize}
+                        onChangeFixedCaratLabel={(next) =>
+                          setNewVariants((prev) =>
+                            prev.map((item) =>
+                              item.uid === variant.uid
+                                ? { ...item, caratSize: next }
+                                : item
+                            )
+                          )
+                        }
+                        caratOptions={variant.caratOptions}
+                        onChangeCaratOptions={(next) =>
+                          setNewVariants((prev) =>
+                            prev.map((item) =>
+                              item.uid === variant.uid
+                                ? { ...item, caratOptions: next }
+                                : item
+                            )
+                          )
+                        }
+                      />
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <label className="block sm:col-span-2">
+                          <span className="mb-1 block text-xs font-medium text-zinc-700">
+                            {t.products.fields.supplierLabel}
+                          </span>
                           <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={variant.costAmount}
+                            value={variant.supplier}
                             onChange={(e) =>
                               setNewVariants((prev) =>
                                 prev.map((item) =>
                                   item.uid === variant.uid
-                                    ? { ...item, costAmount: e.target.value }
+                                    ? { ...item, supplier: e.target.value }
                                     : item
                                 )
                               )
                             }
+                            placeholder={t.products.fields.supplierPlaceholder}
                             className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
                           />
-                        </div>
+                        </label>
+
+                        <label className="block sm:col-span-2">
+                          <span className="mb-1 block text-xs font-medium text-zinc-700">
+                            {t.products.specNotesLabel}
+                          </span>
+                          <input
+                            value={variant.specNotes}
+                            onChange={(e) =>
+                              setNewVariants((prev) =>
+                                prev.map((item) =>
+                                  item.uid === variant.uid
+                                    ? { ...item, specNotes: e.target.value }
+                                    : item
+                                )
+                              )
+                            }
+                            placeholder={t.products.specNotesPlaceholder}
+                            className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
+                          />
+                        </label>
                       </div>
-
-                      <label className="block">
-                        <span className="mb-1 block text-xs font-medium text-zinc-700">
-                          {t.products.fields.priceLabel}
-                        </span>
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={variant.priceMYR}
-                          onChange={(e) =>
-                            setNewVariants((prev) =>
-                              prev.map((item) =>
-                                item.uid === variant.uid
-                                  ? { ...item, priceMYR: e.target.value }
-                                  : item
-                              )
-                            )
-                          }
-                          className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                        />
-                      </label>
-
-                      <label className="block sm:col-span-2">
-                        <span className="mb-1 block text-xs font-medium text-zinc-700">
-                          {t.products.fields.supplierLabel}
-                        </span>
-                        <input
-                          value={variant.supplier}
-                          onChange={(e) =>
-                            setNewVariants((prev) =>
-                              prev.map((item) =>
-                                item.uid === variant.uid
-                                  ? { ...item, supplier: e.target.value }
-                                  : item
-                              )
-                            )
-                          }
-                          placeholder={t.products.fields.supplierPlaceholder}
-                          className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                        />
-                      </label>
-
-                      <label className="block sm:col-span-2">
-                        <span className="mb-1 block text-xs font-medium text-zinc-700">
-                          {t.products.specNotesLabel}
-                        </span>
-                        <input
-                          value={variant.specNotes}
-                          onChange={(e) =>
-                            setNewVariants((prev) =>
-                              prev.map((item) =>
-                                item.uid === variant.uid
-                                  ? { ...item, specNotes: e.target.value }
-                                  : item
-                              )
-                            )
-                          }
-                          placeholder={t.products.specNotesPlaceholder}
-                          className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                        />
-                      </label>
                     </div>
 
                     {newProductType === "RING" && (
@@ -1759,7 +1766,8 @@ export function ProductsManager({
                             {summaryGroup.standalone.supplier || "—"}
                           </p>
                           {summaryGroup.productType === "RING" &&
-                            summaryGroup.standalone.caratSize && (
+                            summaryGroup.standalone.caratSize &&
+                            !(summaryGroup.standalone.caratOptions?.length) && (
                               <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
                                 {summaryGroup.standalone.caratSize}
                               </span>
@@ -1770,17 +1778,48 @@ export function ProductsManager({
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-zinc-500">
-                          {formatCost(
-                            summaryGroup.standalone.costCents,
-                            summaryGroup.standalone.costCurrency
-                          )}
-                        </p>
+                        {!(summaryGroup.standalone.caratOptions?.length) && (
+                          <p className="text-xs text-zinc-500">
+                            {formatCost(
+                              summaryGroup.standalone.costCents,
+                              summaryGroup.standalone.costCurrency
+                            )}
+                          </p>
+                        )}
                       </div>
-                      <span className="shrink-0 text-sm font-bold text-zinc-900">
-                        {formatMYR(summaryGroup.standalone.priceCents)}
-                      </span>
+                      {!(summaryGroup.standalone.caratOptions?.length) && (
+                        <span className="shrink-0 text-sm font-bold text-zinc-900">
+                          {formatMYR(summaryGroup.standalone.priceCents)}
+                        </span>
+                      )}
                     </div>
+
+                    {summaryGroup.standalone.caratOptions &&
+                      summaryGroup.standalone.caratOptions.length > 0 && (
+                        <div className="mt-2.5 divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-zinc-50/70">
+                          {summaryGroup.standalone.caratOptions.map((c) => (
+                            <div
+                              key={c.label}
+                              className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+                            >
+                              <span className="font-semibold text-zinc-900">
+                                {c.label}
+                              </span>
+                              <div className="flex items-center gap-3">
+                                <span className="text-zinc-500">
+                                  {formatCost(
+                                    c.costCents,
+                                    summaryGroup.standalone!.costCurrency
+                                  )}
+                                </span>
+                                <span className="font-bold text-zinc-900">
+                                  {formatMYR(c.priceCents)}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
 
                     {summaryGroup.productType === "RING" &&
                       ((summaryGroup.standalone.ringSizes?.length ?? 0) > 0 ||
@@ -1839,55 +1878,83 @@ export function ProductsManager({
                               <Gem className="h-4 w-4 text-zinc-300" />
                             )}
                           </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <p className="truncate font-semibold text-zinc-900">
-                                {v.spec}
-                              </p>
-                              {summaryGroup.productType === "RING" &&
-                                v.caratSize && (
-                                  <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
-                                    {v.caratSize}
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <p className="truncate font-semibold text-zinc-900">
+                                  {v.spec}
+                                </p>
+                                {summaryGroup.productType === "RING" &&
+                                  v.caratSize &&
+                                  !(v.caratOptions?.length) && (
+                                    <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
+                                      {v.caratSize}
+                                    </span>
+                                  )}
+                                {!v.active && (
+                                  <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
+                                    Off
                                   </span>
                                 )}
-                              {!v.active && (
-                                <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
-                                  Off
-                                </span>
+                              </div>
+                              {!(v.caratOptions?.length) && (
+                                <p className="truncate text-xs text-zinc-500">
+                                  {v.supplier || "—"} ·{" "}
+                                  {formatCost(v.costCents, v.costCurrency)}
+                                </p>
                               )}
                             </div>
-                            <p className="truncate text-xs text-zinc-500">
-                              {v.supplier || "—"} ·{" "}
-                              {formatCost(v.costCents, v.costCurrency)}
-                            </p>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {!(v.caratOptions?.length) && (
+                              <span className="mr-1 text-sm font-bold text-zinc-900">
+                                {formatMYR(v.priceCents)}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                hapticTap();
+                                openEditVariantModal(v);
+                              }}
+                              aria-label={`Edit ${v.name} ${v.spec}`}
+                              className="rounded-lg p-1.5 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteVariant(v)}
+                              aria-label={`Delete ${v.name} ${v.spec}`}
+                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
                           </div>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <span className="mr-1 text-sm font-bold text-zinc-900">
-                            {formatMYR(v.priceCents)}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              hapticTap();
-                              openEditVariantModal(v);
-                            }}
-                            aria-label={`Edit ${v.name} ${v.spec}`}
-                            className="rounded-lg p-1.5 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteVariant(v)}
-                            aria-label={`Delete ${v.name} ${v.spec}`}
-                            className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
+                        {v.caratOptions && v.caratOptions.length > 0 && (
+                          <div className="mt-2.5 divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-zinc-50/70">
+                            {v.caratOptions.map((c) => (
+                              <div
+                                key={c.label}
+                                className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs"
+                              >
+                                <span className="font-semibold text-zinc-900">
+                                  {c.label}
+                                </span>
+                                <div className="flex items-center gap-3">
+                                  <span className="text-zinc-500">
+                                    {formatCost(c.costCents, v.costCurrency)}
+                                  </span>
+                                  <span className="font-bold text-zinc-900">
+                                    {formatMYR(c.priceCents)}
+                                  </span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
 
                       {summaryGroup.productType === "RING" &&
                         (sizes.length > 0 || v.ringOtherSize) && (
@@ -2016,38 +2083,16 @@ export function ProductsManager({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {addVariantTarget.productType === "RING" && (
-                <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-zinc-700">
-                    {t.products.caratLabel}
-                  </span>
-                  <input
-                    required={!singleVariant.spec.trim()}
-                    value={singleVariant.caratSize}
-                    onChange={(e) =>
-                      setSingleVariant((p) => ({
-                        ...p,
-                        caratSize: e.target.value,
-                      }))
-                    }
-                    placeholder={t.products.caratPlaceholder}
-                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-                  />
-                </label>
-              )}
-              <label
-                className={`block ${
-                  addVariantTarget.productType === "RING" ? "" : "sm:col-span-2"
-                }`}
-              >
+            <div className="space-y-3">
+              <label className="block">
                 <span className="mb-1 block text-xs font-medium text-zinc-700">
                   {t.products.fields.specLabel}
                 </span>
                 <input
                   required={
                     addVariantTarget.productType !== "RING" ||
-                    !singleVariant.caratSize.trim()
+                    (!singleVariant.caratSize.trim() &&
+                      singleVariant.caratOptions.length === 0)
                   }
                   value={singleVariant.spec}
                   onChange={(e) =>
@@ -2057,61 +2102,32 @@ export function ProductsManager({
                   className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
                 />
               </label>
-              <div className="block">
-                <span className="mb-1 block text-xs font-medium text-zinc-700">
-                  {t.products.fields.costLabel}
-                </span>
-                <div className="flex gap-2">
-                  <select
-                    value={singleVariant.costCurrency}
-                    onChange={(e) =>
-                      setSingleVariant((p) => ({
-                        ...p,
-                        costCurrency: e.target.value,
-                      }))
-                    }
-                    className="rounded-xl border border-zinc-300 bg-white px-2.5 py-2.5 text-sm font-medium"
-                  >
-                    {COST_CURRENCIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c === "CNY" ? "RMB" : c}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={singleVariant.costAmount}
-                    onChange={(e) =>
-                      setSingleVariant((p) => ({
-                        ...p,
-                        costAmount: e.target.value,
-                      }))
-                    }
-                    className="w-full rounded-xl border border-zinc-300 px-3 py-2.5 text-sm"
-                  />
-                </div>
-              </div>
+
+              <CaratOptionsEditor
+                isRing={addVariantTarget.productType === "RING"}
+                costCurrency={singleVariant.costCurrency}
+                onChangeCostCurrency={(next) =>
+                  setSingleVariant((p) => ({ ...p, costCurrency: next }))
+                }
+                fixedCostAmount={singleVariant.costAmount}
+                onChangeFixedCostAmount={(next) =>
+                  setSingleVariant((p) => ({ ...p, costAmount: next }))
+                }
+                fixedPriceMYR={singleVariant.priceMYR}
+                onChangeFixedPriceMYR={(next) =>
+                  setSingleVariant((p) => ({ ...p, priceMYR: next }))
+                }
+                fixedCaratLabel={singleVariant.caratSize}
+                onChangeFixedCaratLabel={(next) =>
+                  setSingleVariant((p) => ({ ...p, caratSize: next }))
+                }
+                caratOptions={singleVariant.caratOptions}
+                onChangeCaratOptions={(next) =>
+                  setSingleVariant((p) => ({ ...p, caratOptions: next }))
+                }
+              />
+
               <label className="block">
-                <span className="mb-1 block text-xs font-medium text-zinc-700">
-                  {t.products.fields.priceLabel}
-                </span>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={singleVariant.priceMYR}
-                  onChange={(e) =>
-                    setSingleVariant((p) => ({
-                      ...p,
-                      priceMYR: e.target.value,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-                />
-              </label>
-              <label className="block sm:col-span-2">
                 <span className="mb-1 block text-xs font-medium text-zinc-700">
                   {t.products.fields.supplierLabel}
                 </span>
@@ -2127,7 +2143,7 @@ export function ProductsManager({
                   className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
                 />
               </label>
-              <label className="block sm:col-span-2">
+              <label className="block">
                 <span className="mb-1 block text-xs font-medium text-zinc-700">
                   {t.products.specNotesLabel}
                 </span>
@@ -2290,74 +2306,32 @@ export function ProductsManager({
 
             {editingGroup.variants.length === 0 && editingGroup.standalone && (
               <div className="space-y-3 rounded-2xl border border-zinc-200 bg-zinc-50/60 p-4">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {editProductType === "RING" && (
-                    <label className="block sm:col-span-2">
-                      <span className="mb-1 block text-xs font-medium text-zinc-700">
-                        {t.products.caratLabel}
-                      </span>
-                      <input
-                        value={editStandaloneCarat}
-                        onChange={(e) => setEditStandaloneCarat(e.target.value)}
-                        placeholder={t.products.caratPlaceholder}
-                        className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm"
-                      />
-                    </label>
-                  )}
-                  <div className="block">
-                    <span className="mb-1 block text-xs font-medium text-zinc-700">
-                      {t.products.fields.costLabel}
-                    </span>
-                    <div className="flex gap-2">
-                      <select
-                        value={editStandaloneCurrency}
-                        onChange={(e) =>
-                          setEditStandaloneCurrency(e.target.value)
-                        }
-                        className="rounded-xl border border-zinc-300 bg-white px-2.5 py-2 text-sm font-medium"
-                      >
-                        {COST_CURRENCIES.map((c) => (
-                          <option key={c} value={c}>
-                            {c === "CNY" ? "RMB" : c}
-                          </option>
-                        ))}
-                      </select>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={editStandaloneCost}
-                        onChange={(e) => setEditStandaloneCost(e.target.value)}
-                        className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                      />
-                    </div>
-                  </div>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-zinc-700">
-                      {t.products.fields.priceLabel}
-                    </span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={editStandalonePrice}
-                      onChange={(e) => setEditStandalonePrice(e.target.value)}
-                      className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                    />
-                  </label>
-                  <label className="block sm:col-span-2">
-                    <span className="mb-1 block text-xs font-medium text-zinc-700">
-                      {t.products.fields.supplierLabel}
-                    </span>
-                    <input
-                      value={editStandaloneSupplier}
-                      onChange={(e) =>
-                        setEditStandaloneSupplier(e.target.value)
-                      }
-                      className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
-                    />
-                  </label>
-                </div>
+                <CaratOptionsEditor
+                  isRing={editProductType === "RING"}
+                  costCurrency={editStandaloneCurrency}
+                  onChangeCostCurrency={setEditStandaloneCurrency}
+                  fixedCostAmount={editStandaloneCost}
+                  onChangeFixedCostAmount={setEditStandaloneCost}
+                  fixedPriceMYR={editStandalonePrice}
+                  onChangeFixedPriceMYR={setEditStandalonePrice}
+                  fixedCaratLabel={editStandaloneCarat}
+                  onChangeFixedCaratLabel={setEditStandaloneCarat}
+                  caratOptions={editStandaloneCarats}
+                  onChangeCaratOptions={setEditStandaloneCarats}
+                />
+
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-zinc-700">
+                    {t.products.fields.supplierLabel}
+                  </span>
+                  <input
+                    value={editStandaloneSupplier}
+                    onChange={(e) =>
+                      setEditStandaloneSupplier(e.target.value)
+                    }
+                    className="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm"
+                  />
+                </label>
 
                 {editProductType === "RING" && (
                   <SizeOptionsEditor
@@ -2514,31 +2488,8 @@ export function ProductsManager({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {(editingVariant.productType === "RING" ||
-                detectRingType(editingVariant.category) === "RING") && (
-                <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-zinc-700">
-                    {t.products.caratLabel}
-                  </span>
-                  <input
-                    required={!vSpec.trim()}
-                    value={vCaratSize}
-                    onChange={(e) => setVCaratSize(e.target.value)}
-                    placeholder={t.products.caratPlaceholder}
-                    className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-                  />
-                </label>
-              )}
-
-              <label
-                className={`block ${
-                  editingVariant.productType === "RING" ||
-                  detectRingType(editingVariant.category) === "RING"
-                    ? ""
-                    : "sm:col-span-2"
-                }`}
-              >
+            <div className="space-y-3">
+              <label className="block">
                 <span className="mb-1 block text-xs font-medium text-zinc-700">
                   {t.products.fields.specLabel}
                 </span>
@@ -2546,7 +2497,7 @@ export function ProductsManager({
                   required={
                     (editingVariant.productType !== "RING" &&
                       detectRingType(editingVariant.category) !== "RING") ||
-                    !vCaratSize.trim()
+                    (!vCaratSize.trim() && vCaratOptions.length === 0)
                   }
                   value={vSpec}
                   onChange={(e) => setVSpec(e.target.value)}
@@ -2554,48 +2505,24 @@ export function ProductsManager({
                 />
               </label>
 
-              <div className="block">
-                <span className="mb-1 block text-xs font-medium text-zinc-700">
-                  {t.products.fields.costLabel}
-                </span>
-                <div className="flex gap-2">
-                  <select
-                    value={vCostCurrency}
-                    onChange={(e) => setVCostCurrency(e.target.value)}
-                    className="rounded-xl border border-zinc-300 bg-white px-2.5 py-2.5 text-sm font-medium"
-                  >
-                    {COST_CURRENCIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c === "CNY" ? "RMB" : c}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={vCostAmount}
-                    onChange={(e) => setVCostAmount(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-300 px-3 py-2.5 text-sm"
-                  />
-                </div>
-              </div>
+              <CaratOptionsEditor
+                isRing={
+                  editingVariant.productType === "RING" ||
+                  detectRingType(editingVariant.category) === "RING"
+                }
+                costCurrency={vCostCurrency}
+                onChangeCostCurrency={setVCostCurrency}
+                fixedCostAmount={vCostAmount}
+                onChangeFixedCostAmount={setVCostAmount}
+                fixedPriceMYR={vPriceMYR}
+                onChangeFixedPriceMYR={setVPriceMYR}
+                fixedCaratLabel={vCaratSize}
+                onChangeFixedCaratLabel={setVCaratSize}
+                caratOptions={vCaratOptions}
+                onChangeCaratOptions={setVCaratOptions}
+              />
 
               <label className="block">
-                <span className="mb-1 block text-xs font-medium text-zinc-700">
-                  {t.products.fields.priceLabel}
-                </span>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={vPriceMYR}
-                  onChange={(e) => setVPriceMYR(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-300 px-3.5 py-2.5 text-sm"
-                />
-              </label>
-
-              <label className="block sm:col-span-2">
                 <span className="mb-1 block text-xs font-medium text-zinc-700">
                   {t.products.fields.supplierLabel}
                 </span>
@@ -2606,7 +2533,7 @@ export function ProductsManager({
                 />
               </label>
 
-              <label className="block sm:col-span-2">
+              <label className="block">
                 <span className="mb-1 block text-xs font-medium text-zinc-700">
                   {t.products.specNotesLabel}
                 </span>

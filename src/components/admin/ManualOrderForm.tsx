@@ -39,6 +39,9 @@ export function ManualOrderForm({
   const [discountMYR, setDiscountMYR] = useState("0");
   const [notes, setNotes] = useState("");
   const [productId, setProductId] = useState(products[0]?.id ?? "");
+  const [caratLabel, setCaratLabel] = useState(
+    products[0]?.caratOptions?.[0]?.label ?? ""
+  );
   const [qty, setQty] = useState(1);
   const [ringSize, setRingSize] = useState("");
   const [customOpen, setCustomOpen] = useState(false);
@@ -47,8 +50,16 @@ export function ManualOrderForm({
   const [customFeeMYR, setCustomFeeMYR] = useState("0");
 
   const selectedProduct = products.find((p) => p.id === productId);
+  const productCarats = selectedProduct?.caratOptions ?? [];
+  const selectedCarat =
+    productCarats.length > 0
+      ? productCarats.find((c) => c.label === caratLabel) ?? productCarats[0]
+      : undefined;
+  const activeUnitPriceCents =
+    selectedCarat?.priceCents ?? selectedProduct?.priceCents ?? 0;
+
   const safeQty = Number.isFinite(qty) && qty >= 1 ? Math.floor(qty) : 1;
-  const lineSubtotalCents = (selectedProduct?.priceCents ?? 0) * safeQty;
+  const lineSubtotalCents = activeUnitPriceCents * safeQty;
   const customFeeCents = toCents(customFeeMYR || "0");
   const discountCents = toCents(discountMYR || "0");
   const shippingCents = shippingRegion === "EAST_MY" ? 700 : 0;
@@ -57,7 +68,7 @@ export function ManualOrderForm({
     discountCents,
     lines: [
       {
-        priceCents: selectedProduct?.priceCents ?? 0,
+        priceCents: activeUnitPriceCents,
         qty: safeQty,
         customFeeCents,
       },
@@ -91,6 +102,7 @@ export function ManualOrderForm({
           notes,
           productId,
           qty,
+          caratLabel: selectedCarat?.label || undefined,
           ringSize,
           customSize,
           customColor,
@@ -276,16 +288,18 @@ export function ManualOrderForm({
                       </div>
                       <span className="truncate font-medium text-zinc-900">
                         {selectedProduct.name}
-                        {selectedProduct.productType === "RING" &&
-                        selectedProduct.caratSize &&
-                        selectedProduct.caratSize.toLowerCase() !==
-                          selectedProduct.spec.toLowerCase()
-                          ? ` · ${selectedProduct.caratSize}`
-                          : ""}
+                        {selectedCarat
+                          ? ` · ${selectedCarat.label}`
+                          : selectedProduct.productType === "RING" &&
+                              selectedProduct.caratSize &&
+                              selectedProduct.caratSize.toLowerCase() !==
+                                selectedProduct.spec.toLowerCase()
+                            ? ` · ${selectedProduct.caratSize}`
+                            : ""}
                         {selectedProduct.spec
                           ? ` · ${selectedProduct.spec}`
                           : ""}{" "}
-                        ({formatMYR(selectedProduct.priceCents)})
+                        ({formatMYR(activeUnitPriceCents)})
                       </span>
                     </div>
                   ) : (
@@ -325,6 +339,25 @@ export function ManualOrderForm({
                   />
                 </label>
               </div>
+
+              {productCarats.length > 0 && (
+                <label className="block sm:col-span-2">
+                  <span className="mb-1 block text-xs font-medium text-zinc-700">
+                    {t.manualOrder.caratSizeLabel}
+                  </span>
+                  <select
+                    value={selectedCarat?.label ?? ""}
+                    onChange={(e) => setCaratLabel(e.target.value)}
+                    className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm"
+                  >
+                    {productCarats.map((c) => (
+                      <option key={c.label} value={c.label}>
+                        {c.label} — {formatMYR(c.priceCents)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
 
               {selectedProduct &&
                 ((selectedProduct.ringSizes?.length ?? 0) > 0 ||
@@ -521,6 +554,7 @@ export function ManualOrderForm({
           selectedId={productId}
           onSelect={(chosen) => {
             setProductId(chosen.id);
+            setCaratLabel(chosen.caratOptions?.[0]?.label ?? "");
             setRingSize("");
           }}
           onClose={() => setPickerOpen(false)}
