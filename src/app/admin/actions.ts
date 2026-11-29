@@ -272,7 +272,7 @@ export async function createProductWithVariantsAction(input: {
   const isRing = parsed.productType === "RING";
 
   if (parsed.variants.length > 0) {
-    for (const v of parsed.variants) {
+    for (const [idx, v] of parsed.variants.entries()) {
       const carats = normalizeCaratOptions(isRing, v.caratOptions);
       const baseCost = carats
         ? carats[0].costCents
@@ -285,6 +285,7 @@ export async function createProductWithVariantsAction(input: {
       await db.insert(products).values({
         name: parsed.name,
         spec: resolvedSpec,
+        sortOrder: idx,
         productType: parsed.productType,
         caratSize: isRing && !carats ? v.caratSize : "",
         caratOptions: carats,
@@ -565,6 +566,14 @@ export async function upsertProductAction(input: {
     ) {
       await db.update(products).set(values).where(eq(products.id, blankRow.id));
     } else {
+      const groupRows = await db
+        .select({ sortOrder: products.sortOrder })
+        .from(products)
+        .where(eq(products.name, parsed.name));
+      const nextSort =
+        groupRows.length > 0
+          ? Math.max(...groupRows.map((r) => r.sortOrder)) + 1
+          : 0;
       if (blankRow && parsed.promoteStandaloneSpec) {
         await db
           .update(products)
@@ -573,6 +582,7 @@ export async function upsertProductAction(input: {
       }
       await db.insert(products).values({
         ...values,
+        sortOrder: nextSort,
         createdAt: now,
       });
     }
@@ -580,6 +590,21 @@ export async function upsertProductAction(input: {
 
   revalidatePath("/admin/products");
   revalidatePath("/admin/categories");
+  revalidatePath("/admin/orders");
+}
+
+export async function reorderProductVariantsAction(orderedIds: string[]) {
+  await requireAdmin();
+  const ids = z.array(z.string().min(1)).max(100).parse(orderedIds);
+  const db = getDb();
+  const now = new Date();
+  for (let i = 0; i < ids.length; i++) {
+    await db
+      .update(products)
+      .set({ sortOrder: i, updatedAt: now })
+      .where(eq(products.id, ids[i]));
+  }
+  revalidatePath("/admin/products");
   revalidatePath("/admin/orders");
 }
 

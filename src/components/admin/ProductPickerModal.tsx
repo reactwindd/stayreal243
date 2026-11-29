@@ -12,6 +12,7 @@ export interface PickerProductOption {
   id: string;
   name: string;
   spec: string;
+  sortOrder?: number;
   productType?: string;
   caratSize?: string;
   caratOptions?: CaratOption[] | null;
@@ -120,6 +121,18 @@ export function ProductPickerModal({
       } else {
         group.variants.push(p);
       }
+    }
+
+    for (const group of map.values()) {
+      group.variants.sort((a, b) => {
+        const sa = a.sortOrder ?? 0;
+        const sb = b.sortOrder ?? 0;
+        if (sa !== sb) return sa - sb;
+        return a.spec.localeCompare(b.spec, undefined, {
+          numeric: true,
+          sensitivity: "base",
+        });
+      });
     }
 
     return Array.from(map.values());

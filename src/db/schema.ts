@@ -136,6 +136,7 @@ export const products = pgTable("products", {
   /** Retail sale price in MYR sen (scaled by 100) */
   priceCents: integer("price_cents").notNull().default(0),
   active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
   productType: text("product_type").notNull().default("STANDARD"),
   caratSize: text("carat_size").notNull().default(""),
   caratOptions: jsonb("carat_options").$type<CaratOption[] | null>(),

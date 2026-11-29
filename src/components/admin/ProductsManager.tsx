@@ -1,13 +1,15 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Reorder, useDragControls } from "motion/react";
 import {
   Camera,
   ChevronDown,
   Eye,
   Gem,
+  GripVertical,
   Pencil,
   Plus,
   Search,
@@ -18,6 +20,7 @@ import {
   createProductWithVariantsAction,
   deleteProductAction,
   deleteProductGroupAction,
+  reorderProductVariantsAction,
   updateProductGroupMetaAction,
   upsertProductAction,
 } from "@/app/admin/actions";
@@ -44,6 +47,7 @@ interface ProductRow {
   id: string;
   name: string;
   spec: string;
+  sortOrder: number;
   productType: string;
   caratSize: string;
   caratOptions: CaratOption[] | null;
@@ -313,6 +317,166 @@ function CategorySelectField({
   );
 }
 
+function SortableVariantCard({
+  v,
+  isRing,
+  canReorder,
+  otherSizeLabel,
+  onEnlarge,
+  onEdit,
+  onDelete,
+  onDragEnd,
+}: {
+  v: ProductRow;
+  isRing: boolean;
+  canReorder: boolean;
+  otherSizeLabel: string;
+  onEnlarge: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onDragEnd: () => void;
+}) {
+  const dragControls = useDragControls();
+  const sizes = v.ringSizes ?? [];
+
+  return (
+    <Reorder.Item
+      as="div"
+      value={v}
+      dragListener={false}
+      dragControls={dragControls}
+      onDragEnd={onDragEnd}
+      whileDrag={{
+        scale: 1.015,
+        boxShadow: "0 12px 28px rgba(0, 0, 0, 0.10)",
+      }}
+      className="rounded-xl border border-zinc-200 bg-white p-3.5"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
+            {v.photoKey ? (
+              <button
+                type="button"
+                onClick={onEnlarge}
+                className="h-full w-full cursor-zoom-in"
+              >
+                <img
+                  src={`/api/admin/products/photo?key=${encodeURIComponent(v.photoKey)}`}
+                  alt={v.spec}
+                  className="h-full w-full object-cover"
+                />
+              </button>
+            ) : (
+              <Gem className="h-4 w-4 text-zinc-300" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <p className="truncate font-semibold text-zinc-900">{v.spec}</p>
+              {isRing && v.caratSize && !(v.caratOptions?.length) && (
+                <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
+                  {v.caratSize}
+                </span>
+              )}
+              {!v.active && (
+                <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
+                  Off
+                </span>
+              )}
+            </div>
+            {!(v.caratOptions?.length) && (
+              <p className="truncate text-xs text-zinc-500">
+                {formatCost(v.costCents, v.costCurrency)}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          {!(v.caratOptions?.length) && (
+            <span className="mr-1 text-sm font-bold text-zinc-900">
+              {formatMYR(v.priceCents)}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label={`Edit ${v.name} ${v.spec}`}
+            className="rounded-lg p-1.5 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={`Delete ${v.name} ${v.spec}`}
+            className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+          {canReorder && (
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                hapticTap();
+                dragControls.start(e);
+              }}
+              aria-label={`Reorder ${v.spec}`}
+              className="touch-none cursor-grab rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 active:cursor-grabbing"
+            >
+              <GripVertical className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {v.caratOptions && v.caratOptions.length > 0 && (
+        <div className="mt-2.5 divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-zinc-50/70">
+          {v.caratOptions.map((c) => (
+            <div
+              key={c.label}
+              className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs"
+            >
+              <span className="font-semibold text-zinc-900">{c.label}</span>
+              <div className="flex items-center gap-3">
+                <span className="text-zinc-500">
+                  {formatCost(c.costCents, v.costCurrency)}
+                </span>
+                <span className="font-bold text-zinc-900">
+                  {formatMYR(c.priceCents)}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {isRing && (sizes.length > 0 || v.ringOtherSize) && (
+        <div className="mt-2.5 flex flex-wrap gap-1">
+          {sizes.map((s) => (
+            <span
+              key={s}
+              className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700"
+            >
+              {s}
+            </span>
+          ))}
+          {v.ringOtherSize && (
+            <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+              {otherSizeLabel}
+            </span>
+          )}
+        </div>
+      )}
+
+      {v.specNotes && (
+        <p className="mt-2 text-xs text-zinc-600">{v.specNotes}</p>
+      )}
+    </Reorder.Item>
+  );
+}
+
 export function ProductsManager({
   products,
   categories,
@@ -490,6 +654,16 @@ export function ProductsManager({
       }
     }
 
+    for (const group of map.values()) {
+      group.variants.sort((a, b) => {
+        if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+        return a.spec.localeCompare(b.spec, undefined, {
+          numeric: true,
+          sensitivity: "base",
+        });
+      });
+    }
+
     return Array.from(map.values());
   }, [filteredProducts]);
 
@@ -500,6 +674,30 @@ export function ProductsManager({
         : null,
     [groupedProducts, summaryGroupName]
   );
+
+  const [orderedVariants, setOrderedVariants] = useState<ProductRow[]>([]);
+  const latestVariantOrderRef = useRef<ProductRow[]>([]);
+
+  useEffect(() => {
+    const next = summaryGroup?.variants ?? [];
+    setOrderedVariants(next);
+    latestVariantOrderRef.current = next;
+  }, [summaryGroup]);
+
+  function handleVariantReorder(next: ProductRow[]) {
+    setOrderedVariants(next);
+    latestVariantOrderRef.current = next;
+  }
+
+  function commitVariantReorder() {
+    const next = latestVariantOrderRef.current;
+    if (next.length <= 1) return;
+    startTransition(async () => {
+      await reorderProductVariantsAction(next.map((v) => v.id));
+      hapticSuccess();
+      router.refresh();
+    });
+  }
 
   async function uploadCroppedPhoto(
     file: File,
@@ -1802,144 +2000,36 @@ export function ProductsManager({
                 )}
               </div>
             ) : (
-              <div className="mt-4 space-y-2.5">
-                {summaryGroup.variants.map((v) => {
-                  const sizes = v.ringSizes ?? [];
-                  return (
-                    <div
-                      key={v.id}
-                      className="rounded-xl border border-zinc-200 bg-white p-3.5"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
-                            {v.photoKey ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  hapticTap();
-                                  setEnlargedImage({
-                                    src: `/api/admin/products/photo?key=${encodeURIComponent(v.photoKey!)}`,
-                                    title: `${v.name} · ${v.spec}`,
-                                  });
-                                }}
-                                className="h-full w-full cursor-zoom-in"
-                              >
-                                <img
-                                  src={`/api/admin/products/photo?key=${encodeURIComponent(v.photoKey)}`}
-                                  alt={v.spec}
-                                  className="h-full w-full object-cover"
-                                />
-                              </button>
-                            ) : (
-                              <Gem className="h-4 w-4 text-zinc-300" />
-                            )}
-                          </div>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <p className="truncate font-semibold text-zinc-900">
-                                  {v.spec}
-                                </p>
-                                {summaryGroup.productType === "RING" &&
-                                  v.caratSize &&
-                                  !(v.caratOptions?.length) && (
-                                    <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
-                                      {v.caratSize}
-                                    </span>
-                                  )}
-                                {!v.active && (
-                                  <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
-                                    Off
-                                  </span>
-                                )}
-                              </div>
-                              {!(v.caratOptions?.length) && (
-                                <p className="truncate text-xs text-zinc-500">
-                                  {formatCost(v.costCents, v.costCurrency)}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            {!(v.caratOptions?.length) && (
-                              <span className="mr-1 text-sm font-bold text-zinc-900">
-                                {formatMYR(v.priceCents)}
-                              </span>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                hapticTap();
-                                openEditVariantModal(v);
-                              }}
-                              aria-label={`Edit ${v.name} ${v.spec}`}
-                              className="rounded-lg p-1.5 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteVariant(v)}
-                              aria-label={`Delete ${v.name} ${v.spec}`}
-                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
-
-                        {v.caratOptions && v.caratOptions.length > 0 && (
-                          <div className="mt-2.5 divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-zinc-50/70">
-                            {v.caratOptions.map((c) => (
-                              <div
-                                key={c.label}
-                                className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs"
-                              >
-                                <span className="font-semibold text-zinc-900">
-                                  {c.label}
-                                </span>
-                                <div className="flex items-center gap-3">
-                                  <span className="text-zinc-500">
-                                    {formatCost(c.costCents, v.costCurrency)}
-                                  </span>
-                                  <span className="font-bold text-zinc-900">
-                                    {formatMYR(c.priceCents)}
-                                  </span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                      {summaryGroup.productType === "RING" &&
-                        (sizes.length > 0 || v.ringOtherSize) && (
-                          <div className="mt-2.5 flex flex-wrap gap-1">
-                            {sizes.map((s) => (
-                              <span
-                                key={s}
-                                className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700"
-                              >
-                                {s}
-                              </span>
-                            ))}
-                            {v.ringOtherSize && (
-                              <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                                {t.manualOrder.otherSize}
-                              </span>
-                            )}
-                          </div>
-                        )}
-
-                      {v.specNotes && (
-                        <p className="mt-2 text-xs text-zinc-600">
-                          {v.specNotes}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              <Reorder.Group
+                as="div"
+                axis="y"
+                values={orderedVariants}
+                onReorder={handleVariantReorder}
+                className="mt-4 space-y-2.5"
+              >
+                {orderedVariants.map((v) => (
+                  <SortableVariantCard
+                    key={v.id}
+                    v={v}
+                    isRing={summaryGroup.productType === "RING"}
+                    canReorder={orderedVariants.length > 1}
+                    otherSizeLabel={t.manualOrder.otherSize}
+                    onEnlarge={() => {
+                      hapticTap();
+                      setEnlargedImage({
+                        src: `/api/admin/products/photo?key=${encodeURIComponent(v.photoKey!)}`,
+                        title: `${v.name} · ${v.spec}`,
+                      });
+                    }}
+                    onEdit={() => {
+                      hapticTap();
+                      openEditVariantModal(v);
+                    }}
+                    onDelete={() => handleDeleteVariant(v)}
+                    onDragEnd={commitVariantReorder}
+                  />
+                ))}
+              </Reorder.Group>
             )}
           </div>
         )}
