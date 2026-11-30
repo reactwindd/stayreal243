@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Crop, X, ZoomIn } from "lucide-react";
+import { useBackToClose } from "@/lib/use-back-to-close";
+import { useScrollLock } from "@/lib/use-scroll-lock";
 import { useLocale } from "./LocaleProvider";
 
 const VIEWPORT_PX = 300;
@@ -17,6 +19,8 @@ export function SquareImageCropper({
   onCropped: (croppedFile: File, previewUrl: string) => void;
 }) {
   const { t } = useLocale();
+  useScrollLock(true);
+  useBackToClose(true, onCancel);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [naturalSize, setNaturalSize] = useState({ w: 1, h: 1 });
   const [zoom, setZoom] = useState(1);

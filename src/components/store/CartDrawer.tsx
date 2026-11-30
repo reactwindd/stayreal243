@@ -14,6 +14,10 @@ import {
 import { useLocale } from "@/components/admin/LocaleProvider";
 import { formatMYR } from "@/lib/format";
 import { hapticTap } from "@/lib/haptics";
+import {
+  useBackToClose,
+  useHorizontalSwipeDismiss,
+} from "@/lib/use-back-to-close";
 import { useScrollLock } from "@/lib/use-scroll-lock";
 import { publicPhotoSrc, useStoreCart } from "./StoreCartProvider";
 
@@ -270,6 +274,10 @@ export function CartDrawer() {
   const { t } = useLocale();
   const { drawerOpen, setDrawerOpen, itemCount, syncCart } = useStoreCart();
   useScrollLock(drawerOpen);
+  useBackToClose(drawerOpen, () => setDrawerOpen(false));
+  const swipeHandlers = useHorizontalSwipeDismiss("right", () =>
+    setDrawerOpen(false)
+  );
 
   useEffect(() => {
     if (drawerOpen) {
@@ -306,6 +314,7 @@ export function CartDrawer() {
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 360, damping: 34 }}
             className="relative z-10 flex h-full w-full max-w-md flex-col overscroll-contain bg-[#f8f7f4] shadow-2xl"
+            {...swipeHandlers}
           >
             <div className="flex items-center justify-between border-b border-zinc-200 bg-white px-5 py-4">
               <div className="flex items-center gap-2">

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useBackToClose } from "@/lib/use-back-to-close";
 import { useScrollLock } from "@/lib/use-scroll-lock";
 
 export function ImageLightbox({
@@ -22,6 +23,7 @@ export function ImageLightbox({
 }) {
   const [index, setIndex] = useState(0);
   useScrollLock(Boolean(image));
+  useBackToClose(Boolean(image), onClose);
 
   useEffect(() => {
     if (!image) return;

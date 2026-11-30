@@ -5,6 +5,7 @@ import { Gem, Search, X } from "lucide-react";
 import type { CaratOption } from "@/db/schema";
 import { formatMYR } from "@/lib/format";
 import { hapticTap } from "@/lib/haptics";
+import { useBackToClose } from "@/lib/use-back-to-close";
 import { useScrollLock } from "@/lib/use-scroll-lock";
 import { ImageLightbox } from "./ImageLightbox";
 import { useLocale } from "./LocaleProvider";
@@ -42,6 +43,7 @@ export function ProductPickerModal({
 }) {
   const { t } = useLocale();
   useScrollLock(true);
+  useBackToClose(true, onClose);
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [enlarged, setEnlarged] = useState<{

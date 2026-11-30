@@ -23,6 +23,10 @@ import {
   ORDER_STATUS_META,
 } from "@/lib/format";
 import { hapticError, hapticSuccess, hapticTap, hapticWarning } from "@/lib/haptics";
+import {
+  useBackToClose,
+  useHorizontalSwipeDismiss,
+} from "@/lib/use-back-to-close";
 import { useScrollLock } from "@/lib/use-scroll-lock";
 import { ImageLightbox } from "./ImageLightbox";
 import { useLocale } from "./LocaleProvider";
@@ -187,6 +191,8 @@ export function OrderInspectionDrawer({
 
   const statusMeta = order ? ORDER_STATUS_META[order.status] : null;
   useScrollLock(Boolean(order));
+  useBackToClose(Boolean(order), onClose);
+  const swipeHandlers = useHorizontalSwipeDismiss("right", onClose);
 
   return (
     <AnimatePresence>
@@ -209,6 +215,7 @@ export function OrderInspectionDrawer({
             role="dialog"
             aria-label={`Inspect order ${order.code}`}
             className="relative z-10 flex h-full w-full max-w-4xl flex-col overscroll-contain bg-white shadow-2xl"
+            {...swipeHandlers}
           >
         {/* Header */}
         <header className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">

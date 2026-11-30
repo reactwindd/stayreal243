@@ -18,6 +18,10 @@ import {
 } from "lucide-react";
 import { adminSignOutAction } from "@/app/admin/actions";
 import { hapticTap } from "@/lib/haptics";
+import {
+  useBackToClose,
+  useHorizontalSwipeDismiss,
+} from "@/lib/use-back-to-close";
 import { useScrollLock } from "@/lib/use-scroll-lock";
 import { LanguageToggle, useLocale } from "./LocaleProvider";
 
@@ -26,6 +30,8 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
   const [open, setOpen] = useState(false);
   const { t } = useLocale();
   useScrollLock(open);
+  useBackToClose(open, () => setOpen(false));
+  const swipeHandlers = useHorizontalSwipeDismiss("left", () => setOpen(false));
 
   const navItems = [
     { href: "/admin", label: t.nav.overview, icon: LayoutDashboard },
@@ -139,7 +145,8 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               transition={{ type: "spring", stiffness: 380, damping: 34 }}
-              className="relative z-50 w-72 bg-white shadow-xl"
+              className="relative z-50 w-72 overscroll-contain bg-white shadow-xl"
+              {...swipeHandlers}
             >
               {navContent}
             </motion.aside>

@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { useBackToClose } from "@/lib/use-back-to-close";
 import { useScrollLock } from "@/lib/use-scroll-lock";
 
 export function FloatingSheet({
@@ -17,6 +18,7 @@ export function FloatingSheet({
   children: React.ReactNode;
 }) {
   useScrollLock(open);
+  useBackToClose(open, onClose);
 
   return (
     <AnimatePresence>
