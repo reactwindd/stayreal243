@@ -158,6 +158,33 @@ export async function getReceiptPresignedUrl(
   );
 }
 
+export async function getR2ObjectBytes(key: string): Promise<{
+  body: ReadableStream<Uint8Array> | Uint8Array;
+  contentType: string;
+  contentLength?: number;
+} | null> {
+  const { client, bucket } = getR2Client();
+  const result = await client.send(
+    new GetObjectCommand({
+      Bucket: bucket,
+      Key: key,
+    })
+  );
+
+  if (!result.Body) return null;
+
+  const stream =
+    typeof result.Body.transformToWebStream === "function"
+      ? (result.Body.transformToWebStream() as ReadableStream<Uint8Array>)
+      : await result.Body.transformToByteArray();
+
+  return {
+    body: stream,
+    contentType: result.ContentType || "image/jpeg",
+    contentLength: result.ContentLength,
+  };
+}
+
 export async function uploadProductPhoto(params: {
   mimeType: string;
   body: Uint8Array;

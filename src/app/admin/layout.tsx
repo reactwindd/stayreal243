@@ -1,9 +1,17 @@
+import type { Metadata } from "next";
 import { auth } from "@/auth";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { LocaleProvider } from "@/components/admin/LocaleProvider";
 import { getServerLocale } from "@/lib/i18n-server";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
 
 export default async function AdminLayout({
   children,
