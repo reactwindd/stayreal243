@@ -1,15 +1,41 @@
 import { headers } from "next/headers";
 
+const SAFE_HOST_RE = /^[a-z0-9.-]+(:\d+)?$/i;
+
 /**
- * Resolves the canonical origin URL for metadataBase, Open Graph tags,
- * sitemap.xml, and robots.txt. Works automatically on Vercel preview/production
- * deployments even before a custom domain is configured.
+ * Resolves the active site origin URL for metadataBase, Open Graph tags,
+ * sitemap.xml, and robots.txt. Prefers the incoming request host so live
+ * .vercel.app URLs and future custom domains work even if an old/placeholder
+ * NEXT_PUBLIC_SITE_URL env var exists.
  */
 export async function getSiteOrigin(): Promise<string> {
+  try {
+    const hdrs = await headers();
+    const rawHost = (hdrs.get("x-forwarded-host") || hdrs.get("host") || "")
+      .split(",")[0]
+      .trim();
+
+    if (rawHost && SAFE_HOST_RE.test(rawHost)) {
+      const rawProto = (hdrs.get("x-forwarded-proto") || "")
+        .split(",")[0]
+        .trim()
+        .toLowerCase();
+      const proto =
+        rawProto === "http" || rawProto === "https"
+          ? rawProto
+          : rawHost.startsWith("localhost") || rawHost.startsWith("127.0.0.1")
+            ? "http"
+            : "https";
+      return `${proto}://${rawHost}`;
+    }
+  } catch {
+    // Fallback when called outside a request lifecycle (e.g. build-time static)
+  }
+
   const configured =
-    process.env.NEXT_PUBLIC_SITE_URL ||
     process.env.VERCEL_PROJECT_PRODUCTION_URL ||
-    process.env.VERCEL_URL;
+    process.env.VERCEL_URL ||
+    process.env.NEXT_PUBLIC_SITE_URL;
 
   if (configured) {
     const clean = configured.trim().replace(/\/+$/, "");
@@ -17,21 +43,6 @@ export async function getSiteOrigin(): Promise<string> {
       return clean;
     }
     return `https://${clean}`;
-  }
-
-  try {
-    const hdrs = await headers();
-    const host = hdrs.get("x-forwarded-host") || hdrs.get("host");
-    if (host) {
-      const proto =
-        hdrs.get("x-forwarded-proto") ||
-        (host.startsWith("localhost") || host.startsWith("127.0.0.1")
-          ? "http"
-          : "https");
-      return `${proto}://${host}`;
-    }
-  } catch {
-    // Fallback when called outside a request lifecycle (e.g. build-time static)
   }
 
   return "http://localhost:3000";
