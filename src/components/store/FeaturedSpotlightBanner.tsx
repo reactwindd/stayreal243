@@ -41,8 +41,9 @@ export function FeaturedSpotlightBanner({
 
   return (
     <div className="space-y-2.5">
-      <div
-        className="group relative aspect-square w-full overflow-hidden rounded-2xl border border-zinc-200/80 bg-zinc-900 shadow-sm sm:rounded-3xl"
+      <div className="-mx-4 sm:mx-0">
+        <div
+          className="group relative aspect-square w-full overflow-hidden rounded-none border-0 bg-zinc-900 sm:rounded-3xl sm:border sm:border-zinc-200/80 sm:shadow-sm"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         onTouchStart={(e) => {
@@ -158,12 +159,13 @@ export function FeaturedSpotlightBanner({
             </button>
           </>
         )}
+        </div>
       </div>
 
       {/* Time Counter Slider Bars Below Banner Image */}
       {slides.length > 1 && (
         <div
-          className="grid gap-1.5 px-0.5"
+          className="grid gap-1.5 px-0 sm:px-0.5"
           style={{
             gridTemplateColumns: `repeat(${slides.length}, minmax(0, 1fr))`,
           }}

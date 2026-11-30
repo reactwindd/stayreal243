@@ -83,7 +83,7 @@ export function StoreCatalogClient({
     <div className="space-y-8">
       {/* Mobile-first Featured Spotlight Hero */}
       {featuredProducts.length > 0 ? (
-        <section className="grid gap-6 rounded-3xl border border-zinc-200/80 bg-white p-4 shadow-xs sm:p-6 lg:grid-cols-12 lg:items-center lg:gap-10 lg:p-8">
+        <section className="-mt-6 grid gap-5 sm:mt-0 sm:rounded-3xl sm:border sm:border-zinc-200/80 sm:bg-white sm:p-6 sm:shadow-xs lg:grid-cols-12 lg:items-center lg:gap-10 lg:p-8">
           <div className="order-1 lg:order-2 lg:col-span-5">
             <FeaturedSpotlightBanner slides={featuredProducts} />
           </div>

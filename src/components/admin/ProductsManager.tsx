@@ -352,8 +352,8 @@ function SortableVariantCard({
       }}
       className="rounded-xl border border-zinc-200 bg-white p-3.5"
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
             {v.photoKey ? (
               <button
@@ -371,39 +371,66 @@ function SortableVariantCard({
               <Gem className="h-4 w-4 text-zinc-300" />
             )}
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <p className="truncate font-semibold text-zinc-900">{v.spec}</p>
-              {isRing && v.caratSize && !(v.caratOptions?.length) && (
-                <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
-                  {v.caratSize}
-                </span>
-              )}
-              {!v.active && (
-                <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
-                  Off
-                </span>
-              )}
-            </div>
-            {!(v.caratOptions?.length) && (
-              <p className="truncate text-xs text-zinc-500">
-                {formatCost(v.costCents, v.costCurrency)}
-              </p>
+          <div className="min-w-0 flex-1">
+            <p className="line-clamp-2 text-sm font-semibold leading-snug text-zinc-900">
+              {v.spec}
+            </p>
+            {( (isRing && v.caratSize && !(v.caratOptions?.length)) || !v.active ) && (
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                {isRing && v.caratSize && !(v.caratOptions?.length) && (
+                  <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] font-medium text-zinc-700">
+                    {v.caratSize}
+                  </span>
+                )}
+                {!v.active && (
+                  <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] font-medium text-zinc-500">
+                    Off
+                  </span>
+                )}
+              </div>
             )}
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          {!(v.caratOptions?.length) && (
-            <span className="mr-1 text-sm font-bold text-zinc-900">
-              {formatMYR(v.priceCents)}
+        {canReorder && (
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              hapticTap();
+              dragControls.start(e);
+            }}
+            aria-label={`Reorder ${v.spec}`}
+            className="shrink-0 touch-none cursor-grab rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 active:cursor-grabbing"
+          >
+            <GripVertical className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          {!(v.caratOptions?.length) ? (
+            <>
+              <span className="text-sm font-bold tabular-nums text-zinc-900">
+                {formatMYR(v.priceCents)}
+              </span>
+              <span className="text-xs tabular-nums text-zinc-500">
+                {formatCost(v.costCents, v.costCurrency)}
+              </span>
+            </>
+          ) : (
+            <span className="text-xs text-zinc-500">
+              {v.caratOptions.length} options
             </span>
           )}
+        </div>
+
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={onEdit}
             aria-label={`Edit ${v.name} ${v.spec}`}
-            className="rounded-lg p-1.5 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+            className="rounded-lg border border-zinc-200 bg-zinc-50 p-1.5 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
           >
             <Pencil className="h-3.5 w-3.5" />
           </button>
@@ -411,23 +438,10 @@ function SortableVariantCard({
             type="button"
             onClick={onDelete}
             aria-label={`Delete ${v.name} ${v.spec}`}
-            className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+            className="rounded-lg border border-rose-200/70 bg-rose-50/60 p-1.5 text-rose-600 hover:bg-rose-100"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
-          {canReorder && (
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                hapticTap();
-                dragControls.start(e);
-              }}
-              aria-label={`Reorder ${v.spec}`}
-              className="touch-none cursor-grab rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 active:cursor-grabbing"
-            >
-              <GripVertical className="h-4 w-4" />
-            </button>
-          )}
         </div>
       </div>
 

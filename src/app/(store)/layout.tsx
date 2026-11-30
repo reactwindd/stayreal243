@@ -26,7 +26,7 @@ export default async function StoreLayout({
       >
         <div
           data-locale={locale}
-          className="flex min-h-screen flex-col bg-[#f8f7f4] text-zinc-900"
+          className="flex min-h-screen flex-col overflow-x-clip bg-[#f8f7f4] text-zinc-900"
         >
           <StoreHeader brandName={store.brandName} />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
