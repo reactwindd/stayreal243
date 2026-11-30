@@ -13,9 +13,9 @@ interface LocaleContextValue {
 }
 
 const LocaleContext = createContext<LocaleContextValue>({
-  locale: "en",
+  locale: "zh",
   setLocale: () => {},
-  t: MESSAGES.en,
+  t: MESSAGES.zh,
 });
 
 export function LocaleProvider({
@@ -31,6 +31,8 @@ export function LocaleProvider({
   function setLocale(next: Locale) {
     hapticTap();
     setLocaleState(next);
+    document.documentElement.lang = next;
+    document.documentElement.dataset.locale = next;
     document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
     router.refresh();
   }

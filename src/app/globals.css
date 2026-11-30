@@ -8,31 +8,79 @@
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-family:
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Noto Sans SC",
+    "Source Han Sans SC",
+    "Microsoft YaHei",
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
 }
 
-/* Larger, bolder Chinese typography */
+/* Larger, bolder Chinese typography & display titles */
 [data-locale="zh"] {
-  font-size: 16px;
+  font-size: 16.5px;
+  line-height: 1.65;
+}
+
+[data-locale="zh"] .text-\[11px\] {
+  font-size: 0.8rem;
+  line-height: 1.15rem;
 }
 
 [data-locale="zh"] .text-xs {
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   line-height: 1.35rem;
 }
 
 [data-locale="zh"] .text-sm {
-  font-size: 0.96rem;
-  line-height: 1.45rem;
+  font-size: 1rem;
+  line-height: 1.55rem;
 }
 
-[data-locale="zh"] h1,
+[data-locale="zh"] .text-base {
+  font-size: 1.08rem;
+  line-height: 1.7rem;
+}
+
+[data-locale="zh"] .text-lg {
+  font-size: 1.25rem;
+  line-height: 1.8rem;
+}
+
+[data-locale="zh"] .text-xl {
+  font-size: 1.4rem;
+  line-height: 1.95rem;
+}
+
+[data-locale="zh"] .text-2xl {
+  font-size: 1.68rem;
+  line-height: 2.2rem;
+}
+
+[data-locale="zh"] .text-3xl {
+  font-size: 2.05rem;
+  line-height: 2.55rem;
+}
+
+[data-locale="zh"] h1 {
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
 [data-locale="zh"] h2,
 [data-locale="zh"] h3,
 [data-locale="zh"] th,
 [data-locale="zh"] button,
 [data-locale="zh"] label > span {
   font-weight: 700;
+  letter-spacing: 0.01em;
 }
 
 @keyframes spotlight-progress {

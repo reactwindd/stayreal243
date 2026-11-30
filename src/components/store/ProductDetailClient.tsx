@@ -234,10 +234,10 @@ export function ProductDetailClient({
                 {product.category}
               </span>
             )}
-            <h1 className="mt-3 text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">
+            <h1 className="mt-3 text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl">
               {product.name}
             </h1>
-            <p className="mt-2 text-2xl font-semibold tabular-nums text-zinc-900">
+            <p className="mt-2 text-2xl font-bold tabular-nums text-zinc-900">
               {formatMYR(activePriceCents)}
             </p>
             {product.productNotes && (

@@ -145,7 +145,7 @@ export function LegalPolicyView({
             paragraphs: [
               `本站仅使用实现基本购物功能所需的浏览器存储：` +
                 `（1）浏览器 localStorage（stayreal243_bag_v1）用于保存您的购物车饰品与地区选择；` +
-                `（2）语言偏好 Cookie（stayreal243_locale）用于记住英文/中文界面；` +
+                `（2）语言偏好 Cookie（stayreal_locale）用于记住英文/中文界面；` +
                 `（3）后台管理区域使用严格必要的身份验证安全 Cookie。`,
             ],
           },
@@ -189,7 +189,7 @@ export function LegalPolicyView({
           {
             heading: "5. Cookies & Browser Storage",
             paragraphs: [
-              `This storefront uses only functional browser storage needed for shopping and preferences: localStorage ("stayreal243_bag_v1") to retain your shopping cart and shipping region, a language preference cookie ("stayreal243_locale"), and strictly necessary authentication cookies for the protected admin area.`,
+              `This storefront uses only functional browser storage needed for shopping and preferences: localStorage ("stayreal243_bag_v1") to retain your shopping cart and shipping region, a language preference cookie ("stayreal_locale"), and strictly necessary authentication cookies for the protected admin area.`,
             ],
           },
           {

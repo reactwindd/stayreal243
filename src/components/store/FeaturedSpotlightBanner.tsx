@@ -5,9 +5,9 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { useLocale } from "@/components/admin/LocaleProvider";
-import { formatMYR } from "@/lib/format";
 import { hapticTap } from "@/lib/haptics";
 import type { PublicProduct } from "@/lib/store-queries";
+import { PriceLabel } from "./PriceLabel";
 import { publicPhotoSrc } from "./StoreCartProvider";
 
 const SLIDE_DURATION_SECONDS = 5;
@@ -38,7 +38,6 @@ export function FeaturedSpotlightBanner({
   if (!activeSlide) return null;
 
   const photoSrc = publicPhotoSrc(activeSlide.gallery[0]);
-  const hasRange = activeSlide.maxPriceCents > activeSlide.minPriceCents;
 
   return (
     <div className="space-y-2.5">
@@ -108,18 +107,16 @@ export function FeaturedSpotlightBanner({
           {/* Bottom Labels */}
           <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3 sm:inset-x-5 sm:bottom-5">
             <div className="min-w-0 flex-1 text-white">
-              <h2 className="line-clamp-2 text-lg font-semibold leading-snug tracking-tight sm:text-xl">
+              <h2 className="line-clamp-2 text-lg font-bold leading-snug tracking-tight sm:text-xl">
                 {activeSlide.name}
               </h2>
-              <div className="mt-1 flex flex-wrap items-baseline gap-1.5 text-sm text-zinc-200">
-                {hasRange && (
-                  <span className="text-xs text-zinc-300">
-                    {t.store.fromPrice}
-                  </span>
-                )}
-                <span className="font-semibold tabular-nums text-white">
-                  {formatMYR(activeSlide.minPriceCents)}
-                </span>
+              <div className="mt-1 text-sm text-zinc-200">
+                <PriceLabel
+                  minCents={activeSlide.minPriceCents}
+                  maxCents={activeSlide.maxPriceCents}
+                  priceClassName="font-bold tabular-nums text-white"
+                  suffixClassName="text-xs font-medium text-zinc-200"
+                />
               </div>
             </div>
 

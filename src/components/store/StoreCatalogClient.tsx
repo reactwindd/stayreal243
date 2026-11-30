@@ -5,7 +5,6 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { Gem, Images, Search, Sparkles, X } from "lucide-react";
 import { useLocale } from "@/components/admin/LocaleProvider";
-import { formatMYR } from "@/lib/format";
 import { hapticTap } from "@/lib/haptics";
 import type {
   PublicCategory,
@@ -13,6 +12,7 @@ import type {
   PublicStoreInfo,
 } from "@/lib/store-queries";
 import { FeaturedSpotlightBanner } from "./FeaturedSpotlightBanner";
+import { PriceLabel } from "./PriceLabel";
 import { publicPhotoSrc } from "./StoreCartProvider";
 
 type SortMode = "newest" | "price-asc" | "price-desc" | "name-asc";
@@ -93,7 +93,7 @@ export function StoreCatalogClient({
               <Sparkles className="h-3.5 w-3.5 text-amber-500" />
               <span>{store.brandName}</span>
             </div>
-            <h1 className="mt-3 text-2xl font-semibold tracking-tight text-zinc-900 sm:mt-4 sm:text-4xl">
+            <h1 className="mt-3 text-2xl font-bold tracking-tight text-zinc-900 sm:mt-4 sm:text-4xl">
               {t.store.heroTitle}
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-zinc-600 sm:text-base">
@@ -108,7 +108,7 @@ export function StoreCatalogClient({
               <Sparkles className="h-3.5 w-3.5 text-amber-500" />
               <span>{store.brandName}</span>
             </div>
-            <h1 className="mt-4 text-3xl font-semibold tracking-tight text-zinc-900 sm:text-4xl">
+            <h1 className="mt-4 text-3xl font-bold tracking-tight text-zinc-900 sm:text-4xl">
               {t.store.heroTitle}
             </h1>
             <p className="mt-2.5 text-sm leading-relaxed text-zinc-600 sm:text-base">
@@ -227,7 +227,6 @@ export function StoreCatalogClient({
               }
               return acc + 1;
             }, 0);
-            const hasRange = product.maxPriceCents > product.minPriceCents;
 
             return (
               <motion.div
@@ -271,7 +270,7 @@ export function StoreCatalogClient({
 
                   <div className="flex flex-1 flex-col justify-between p-3.5 sm:p-4">
                     <div>
-                      <h2 className="line-clamp-2 text-sm font-semibold text-zinc-900">
+                      <h2 className="line-clamp-2 text-sm font-bold text-zinc-900">
                         {product.name}
                       </h2>
                       {(optionCount > 1 || product.productType === "RING") && (
@@ -289,15 +288,11 @@ export function StoreCatalogClient({
                       )}
                     </div>
 
-                    <div className="mt-3 flex items-baseline gap-1.5">
-                      {hasRange && (
-                        <span className="text-[11px] font-medium text-zinc-500">
-                          {t.store.fromPrice}
-                        </span>
-                      )}
-                      <span className="text-sm font-semibold tabular-nums text-zinc-900 sm:text-base">
-                        {formatMYR(product.minPriceCents)}
-                      </span>
+                    <div className="mt-3">
+                      <PriceLabel
+                        minCents={product.minPriceCents}
+                        maxCents={product.maxPriceCents}
+                      />
                     </div>
                   </div>
                 </Link>
