@@ -67,7 +67,7 @@ export function LanguageToggle() {
       <button
         type="button"
         onClick={() => setLocale("en")}
-        className={`whitespace-nowrap rounded-md px-2.5 py-1 transition ${
+        className={`whitespace-nowrap rounded-md px-2 py-1 transition sm:px-2.5 ${
           locale === "en"
             ? "bg-white text-zinc-900 shadow-xs"
             : "text-zinc-500 hover:text-zinc-800"
@@ -78,7 +78,7 @@ export function LanguageToggle() {
       <button
         type="button"
         onClick={() => setLocale("zh")}
-        className={`whitespace-nowrap rounded-md px-2.5 py-1 transition ${
+        className={`whitespace-nowrap rounded-md px-2 py-1 transition sm:px-2.5 ${
           locale === "zh"
             ? "bg-white text-zinc-900 shadow-xs"
             : "text-zinc-500 hover:text-zinc-800"

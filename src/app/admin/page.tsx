@@ -46,7 +46,7 @@ export default async function AdminOverviewPage() {
   return (
     <div className="space-y-6 sm:space-y-8">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
+        <h1 className="admin-page-title min-w-0 truncate text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
           {t.title}
         </h1>
         <div className="flex shrink-0 items-center gap-2">
@@ -66,14 +66,14 @@ export default async function AdminOverviewPage() {
       </div>
 
       {/* Hick's Law: Strictly 4 high-signal KPIs (2x2 uniform grid on mobile, 4-col on desktop) */}
-      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <section className="grid grid-cols-2 auto-rows-fr gap-3 sm:gap-4 xl:grid-cols-4">
         {kpiCards.map((card, idx) => {
           const Icon = card.icon;
           return (
-            <FadeSlideIn key={card.label} delay={idx * 0.04}>
-              <div className="flex min-h-[96px] flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm sm:p-5">
+            <FadeSlideIn key={card.label} delay={idx * 0.04} className="h-full">
+              <div className="flex h-full min-h-[104px] flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm sm:min-h-[116px] sm:p-5">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-xs font-medium leading-snug text-zinc-500">
+                  <p className="min-w-0 text-xs font-medium leading-snug text-zinc-500">
                     {card.label}
                   </p>
                   <span

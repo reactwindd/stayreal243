@@ -74,6 +74,11 @@ body {
   letter-spacing: 0.01em;
 }
 
+[data-locale="zh"] .admin-page-title {
+  font-size: clamp(32px, 9.2vw, 42px);
+  line-height: 1.08;
+}
+
 [data-locale="zh"] h2,
 [data-locale="zh"] h3,
 [data-locale="zh"] th,

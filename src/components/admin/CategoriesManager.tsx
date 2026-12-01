@@ -87,7 +87,7 @@ export function CategoriesManager({
     <div className="space-y-5">
       {/* Page Title + Inline + Add Button */}
       <div className="flex items-center justify-between gap-3">
-        <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
+        <h1 className="admin-page-title min-w-0 truncate text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
           {t.categories.title}
         </h1>
         <MotionButton

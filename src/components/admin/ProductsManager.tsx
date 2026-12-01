@@ -1117,7 +1117,7 @@ export function ProductsManager({
     <div className="space-y-5">
       {/* Page Title + Inline + Add Product */}
       <div className="flex items-center justify-between gap-3">
-        <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
+        <h1 className="admin-page-title min-w-0 truncate text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
           {t.products.title}
         </h1>
         <MotionButton
@@ -1173,10 +1173,10 @@ export function ProductsManager({
         </select>
       </div>
 
-      {/* Products List (variants shown in View Details modal) */}
-      <div className="space-y-3">
+      {/* Mobile: Accessible list view | Non-mobile (md+): Dynamic responsive grid */}
+      <div className="space-y-3 md:grid md:grid-cols-[repeat(auto-fill,minmax(240px,1fr))] md:gap-4 md:space-y-0">
         {groupedProducts.length === 0 ? (
-          <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500">
+          <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-500 md:col-span-full">
             {t.products.empty}
           </div>
         ) : (
@@ -1213,15 +1213,25 @@ export function ProductsManager({
               group.variants.length === 0
                 ? group.standalone?.caratOptions?.length ?? 0
                 : 0;
+            const variantSummary =
+              group.variants.length === 0
+                ? standaloneCaratCount > 0
+                  ? `${standaloneCaratCount} ${t.products.caratCount}`
+                  : t.products.noVariantsBadge
+                : `${group.variants.length} ${t.products.variantsCount}`;
+            const isInactive =
+              group.variants.length === 0 &&
+              Boolean(group.standalone) &&
+              !group.standalone?.active;
 
             return (
               <article
                 key={group.name}
-                className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm"
+                className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm transition-shadow md:flex md:flex-col md:hover:shadow-md"
               >
-                <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50">
+                <div className="flex items-center justify-between gap-3 px-4 py-3.5 md:flex-1 md:flex-col md:items-stretch md:justify-between md:gap-0 md:p-0">
+                  <div className="flex min-w-0 flex-1 items-center gap-3 md:flex-col md:items-stretch md:gap-0">
+                    <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50 md:aspect-square md:h-auto md:w-full md:rounded-none md:border-0 md:border-b md:border-zinc-100">
                       {group.coverPhotoKey ? (
                         <button
                           type="button"
@@ -1248,42 +1258,43 @@ export function ProductsManager({
                             className="h-full w-full object-cover"
                           />
                           {group.coverPhotoKeys.length > 1 && (
-                            <span className="absolute bottom-0.5 right-0.5 rounded bg-zinc-950/75 px-1 text-[9px] font-semibold text-white">
+                            <span className="absolute bottom-0.5 right-0.5 rounded bg-zinc-950/75 px-1 text-[9px] font-semibold text-white md:bottom-2 md:right-2 md:px-1.5 md:py-0.5 md:text-[11px]">
                               +{group.coverPhotoKeys.length - 1}
                             </span>
                           )}
                         </button>
                       ) : (
-                        <Gem className="h-5 w-5 text-zinc-300" />
+                        <Gem className="h-5 w-5 text-zinc-300 md:h-10 md:w-10" />
+                      )}
+                      {isInactive && (
+                        <span className="hidden rounded-md bg-zinc-900/75 px-1.5 py-0.5 text-[10px] font-medium text-white md:absolute md:left-2 md:top-2 md:inline-block">
+                          Off
+                        </span>
                       )}
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 md:flex-1 md:p-3.5">
                       <div className="flex items-center gap-2">
                         <h3 className="truncate text-base font-semibold text-zinc-900">
                           {group.name}
                         </h3>
-                        {group.variants.length === 0 &&
-                          group.standalone &&
-                          !group.standalone.active && (
-                            <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">
-                              Off
-                            </span>
-                          )}
+                        {isInactive && (
+                          <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 md:hidden">
+                            Off
+                          </span>
+                        )}
                       </div>
-                      <p className="truncate text-xs text-zinc-500">
-                        {group.category || "—"} ·{" "}
-                        {group.variants.length === 0
-                          ? standaloneCaratCount > 0
-                            ? `${standaloneCaratCount} ${t.products.caratCount}`
-                            : t.products.noVariantsBadge
-                          : `${group.variants.length} ${t.products.variantsCount}`}{" "}
-                        · {priceText}
+                      <p className="truncate text-xs text-zinc-500 md:mt-0.5">
+                        {group.category || "—"} · {variantSummary}
+                        <span className="md:hidden"> · {priceText}</span>
+                      </p>
+                      <p className="mt-1.5 hidden truncate text-sm font-semibold tabular-nums text-zinc-900 md:block">
+                        {priceText}
                       </p>
                     </div>
                   </div>
 
                   {/* Product Actions: View Details, Edit Product, + Variant */}
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1.5 md:justify-between md:border-t md:border-zinc-100 md:bg-zinc-50/70 md:px-3.5 md:py-2.5">
                     <button
                       type="button"
                       onClick={() => {
@@ -1292,7 +1303,7 @@ export function ProductsManager({
                       }}
                       title={t.products.detailsBtn}
                       aria-label={`${t.products.detailsBtn} ${group.name}`}
-                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 md:flex-1 md:justify-center"
                     >
                       <Eye className="h-3.5 w-3.5" />
                       <span className="hidden sm:inline">
