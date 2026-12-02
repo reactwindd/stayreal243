@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { and, eq, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { products } from "@/db/schema";
@@ -11,6 +12,13 @@ import {
 const PRODUCT_PHOTO_KEY_RE = /^products\/[a-f0-9-]+\.(jpg|png|webp)$/i;
 
 export async function GET(req: Request) {
+  const limited = await enforceRateLimit(req, {
+    prefix: "product-photo",
+    limit: 120,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
   try {
     const { searchParams } = new URL(req.url);
     const key = searchParams.get("key") ?? "";

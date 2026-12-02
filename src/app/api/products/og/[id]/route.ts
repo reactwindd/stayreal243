@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { products } from "@/db/schema";
@@ -7,9 +8,16 @@ import { getR2ObjectBytes, isR2Configured } from "@/lib/r2";
 const PRODUCT_PHOTO_KEY_RE = /^products\/[a-f0-9-]+\.(jpg|png|webp)$/i;
 
 export async function GET(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const limited = await enforceRateLimit(req, {
+    prefix: "product-og",
+    limit: 120,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
   try {
     const { id } = await context.params;
     if (!id || !isR2Configured()) {

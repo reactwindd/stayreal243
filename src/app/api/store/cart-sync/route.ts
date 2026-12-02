@@ -3,12 +3,20 @@ import { inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { products } from "@/db/schema";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 const requestSchema = z.object({
   productIds: z.array(z.string().trim().min(1).max(120)).max(50),
 });
 
 export async function POST(req: Request) {
+  const limited = await enforceRateLimit(req, {
+    prefix: "cart-sync",
+    limit: 45,
+    windowMs: 60_000,
+  });
+  if (limited) return limited;
+
   try {
     const body = await req.json();
     const parsed = requestSchema.parse(body);
