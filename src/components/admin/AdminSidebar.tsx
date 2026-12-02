@@ -112,7 +112,7 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
   return (
     <>
       {/* Mobile top bar (Hamburger icon only on left, LanguageToggle on right) */}
-      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-2.5 lg:hidden">
+      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200 bg-white px-4 py-2.5 lg:hidden print:hidden">
         <motion.button
           type="button"
           whileTap={{ scale: 0.92 }}
@@ -155,7 +155,7 @@ export function AdminSidebar({ userEmail }: { userEmail?: string | null }) {
       </AnimatePresence>
 
       {/* Desktop persistent left sidebar (Jakob's Law) */}
-      <aside className="hidden w-64 shrink-0 border-r border-zinc-200 bg-white lg:block">
+      <aside className="hidden w-64 shrink-0 border-r border-zinc-200 bg-white lg:block print:hidden">
         <div className="sticky top-0 h-screen">{navContent}</div>
       </aside>
     </>

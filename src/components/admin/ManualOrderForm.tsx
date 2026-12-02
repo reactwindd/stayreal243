@@ -215,7 +215,7 @@ export function ManualOrderForm({
       : "";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 print:hidden">
       <div className="flex items-center justify-between gap-3">
         <h1 className="admin-page-title min-w-0 truncate text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
           {t.orders.title}

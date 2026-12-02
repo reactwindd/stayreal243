@@ -96,3 +96,17 @@ body {
     width: 100%;
   }
 }
+
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #18181b !important;
+    font-size: 13px !important;
+  }
+}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Factory, PackageCheck, Receipt, Wallet } from "lucide-react";
-import { getAdminOverviewData } from "@/lib/admin-queries";
+import { getAdminOverviewData, getAdminSettings } from "@/lib/admin-queries";
 import { formatMYR } from "@/lib/format";
 import { MESSAGES } from "@/lib/i18n";
 import { getServerLocale } from "@/lib/i18n-server";
@@ -10,9 +10,10 @@ import { OrdersWorkspace } from "@/components/admin/OrdersWorkspace";
 export const dynamic = "force-dynamic";
 
 export default async function AdminOverviewPage() {
-  const [{ kpis, orders }, locale] = await Promise.all([
+  const [{ kpis, orders }, locale, storeSettings] = await Promise.all([
     getAdminOverviewData(),
     getServerLocale(),
+    getAdminSettings(),
   ]);
   const t = MESSAGES[locale].overview;
 
@@ -45,7 +46,7 @@ export default async function AdminOverviewPage() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 print:hidden">
         <h1 className="admin-page-title min-w-0 truncate text-xl font-semibold tracking-tight text-zinc-900 sm:text-2xl">
           {t.title}
         </h1>
@@ -66,7 +67,7 @@ export default async function AdminOverviewPage() {
       </div>
 
       {/* Hick's Law: Strictly 4 high-signal KPIs (2x2 uniform grid on mobile, 4-col on desktop) */}
-      <section className="grid grid-cols-2 auto-rows-fr gap-3 sm:gap-4 xl:grid-cols-4">
+      <section className="grid grid-cols-2 auto-rows-fr gap-3 sm:gap-4 xl:grid-cols-4 print:hidden">
         {kpiCards.map((card, idx) => {
           const Icon = card.icon;
           return (
@@ -92,10 +93,10 @@ export default async function AdminOverviewPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-zinc-900">
+        <h2 className="text-base font-semibold text-zinc-900 print:hidden">
           {t.recentOrders}
         </h2>
-        <OrdersWorkspace orders={orders} />
+        <OrdersWorkspace orders={orders} store={storeSettings} />
       </section>
     </div>
   );

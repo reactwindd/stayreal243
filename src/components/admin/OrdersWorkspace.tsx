@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { motion } from "motion/react";
-import { Gem, Search } from "lucide-react";
+import { Gem, Printer, Search } from "lucide-react";
 import { formatMYR, ORDER_STATUS_META } from "@/lib/format";
 import { hapticTap } from "@/lib/haptics";
 import { ImageLightbox } from "./ImageLightbox";
@@ -12,8 +13,18 @@ import {
   AdminOrderRecord,
   OrderInspectionDrawer,
 } from "./OrderInspectionDrawer";
+import {
+  PrintableOrderInvoice,
+  type PrintableStoreInfo,
+} from "./PrintableOrderInvoice";
 
-export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
+export function OrdersWorkspace({
+  orders,
+  store = null,
+}: {
+  orders: AdminOrderRecord[];
+  store?: PrintableStoreInfo | null;
+}) {
   const { t } = useLocale();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -21,11 +32,21 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
   const [receiptFilter, setReceiptFilter] = useState<string>("ALL");
   const [selectedOrder, setSelectedOrder] =
     useState<AdminOrderRecord | null>(null);
+  const [printingOrder, setPrintingOrder] =
+    useState<AdminOrderRecord | null>(null);
   const [enlargedImage, setEnlargedImage] = useState<{
     src: string;
     title: string;
     subtitle?: string;
   } | null>(null);
+
+  function handlePrintOrder(order: AdminOrderRecord) {
+    hapticTap();
+    flushSync(() => {
+      setPrintingOrder(order);
+    });
+    window.print();
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -44,7 +65,8 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
   }, [orders, query, statusFilter, regionFilter, receiptFilter]);
 
   return (
-    <div className="space-y-4">
+    <>
+      <div className="space-y-4 print:hidden">
       <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-sm sm:p-4">
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <div className="relative sm:col-span-1">
@@ -216,14 +238,26 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                   </div>
                 )}
 
-                <MotionButton
-                  type="button"
-                  variant="primary"
-                  onClick={() => setSelectedOrder(order)}
-                  className="w-full rounded-xl py-2.5 text-sm font-medium"
-                >
-                  {t.orders.inspect}
-                </MotionButton>
+                <div className="flex items-center gap-2">
+                  <MotionButton
+                    type="button"
+                    variant="primary"
+                    onClick={() => setSelectedOrder(order)}
+                    className="flex-1 rounded-xl py-2.5 text-sm font-medium"
+                  >
+                    {t.orders.inspect}
+                  </MotionButton>
+                  <MotionButton
+                    type="button"
+                    variant="secondary"
+                    haptic="none"
+                    onClick={() => handlePrintOrder(order)}
+                    aria-label={t.drawer.printInvoice}
+                    className="shrink-0 rounded-xl px-3 py-2.5 text-sm font-medium"
+                  >
+                    <Printer className="h-4 w-4" />
+                  </MotionButton>
+                </div>
               </article>
             );
           })
@@ -335,14 +369,27 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
                         </span>
                       </td>
                       <td className="px-4 py-3.5 text-right">
-                        <MotionButton
-                          type="button"
-                          variant="primary"
-                          onClick={() => setSelectedOrder(order)}
-                          className="rounded-lg px-3 py-1.5 text-xs font-medium"
-                        >
-                          {t.orders.inspect}
-                        </MotionButton>
+                        <div className="inline-flex items-center gap-1.5">
+                          <MotionButton
+                            type="button"
+                            variant="secondary"
+                            haptic="none"
+                            onClick={() => handlePrintOrder(order)}
+                            aria-label={t.drawer.printInvoice}
+                            title={t.drawer.printInvoice}
+                            className="rounded-lg p-1.5"
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                          </MotionButton>
+                          <MotionButton
+                            type="button"
+                            variant="primary"
+                            onClick={() => setSelectedOrder(order)}
+                            className="rounded-lg px-3 py-1.5 text-xs font-medium"
+                          >
+                            {t.orders.inspect}
+                          </MotionButton>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -356,6 +403,7 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
       <OrderInspectionDrawer
         order={selectedOrder}
         onClose={() => setSelectedOrder(null)}
+        onPrint={handlePrintOrder}
       />
 
       <ImageLightbox
@@ -363,6 +411,9 @@ export function OrdersWorkspace({ orders }: { orders: AdminOrderRecord[] }) {
         onClose={() => setEnlargedImage(null)}
         zIndexClass="z-[60]"
       />
-    </div>
+      </div>
+
+      <PrintableOrderInvoice order={printingOrder} store={store} />
+    </>
   );
 }

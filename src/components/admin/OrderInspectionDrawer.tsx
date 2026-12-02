@@ -7,6 +7,7 @@ import {
   ExternalLink,
   FileText,
   Gem,
+  Printer,
   Trash2,
   Truck,
   Upload,
@@ -75,9 +76,11 @@ export interface AdminOrderRecord {
 export function OrderInspectionDrawer({
   order,
   onClose,
+  onPrint,
 }: {
   order: AdminOrderRecord | null;
   onClose: () => void;
+  onPrint?: (order: AdminOrderRecord) => void;
 }) {
   const { t } = useLocale();
   const [isPending, startTransition] = useTransition();
@@ -197,7 +200,7 @@ export function OrderInspectionDrawer({
   return (
     <AnimatePresence>
       {order && statusMeta && (
-        <div className="fixed inset-0 z-50 flex justify-end">
+        <div className="fixed inset-0 z-50 flex justify-end print:hidden">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -238,14 +241,30 @@ export function OrderInspectionDrawer({
                 : "West Malaysia (Free Shipping)"}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-            aria-label="Close inspection drawer"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            {onPrint && (
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  onPrint(order);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900"
+                aria-label={t.drawer.printInvoice}
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t.drawer.printInvoice}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+              aria-label="Close inspection drawer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </header>
 
         {/* Side-by-side body (Jakob's Law) */}
