@@ -18,7 +18,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1183.0",
     "@neondatabase/serverless": "^0.10.4",
     "@simplewebauthn/browser": "^9.0.1",
-    "@simplewebauthn/server": "^9.0.1",
+    "@simplewebauthn/server": "^14.1.0",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^0.475.0",
     "motion": "^14.14.0",
