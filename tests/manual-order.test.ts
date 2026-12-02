@@ -384,3 +384,50 @@ test("multi-item manual order lines flow accurately into Factory Ordering List",
   assert.equal(afterByCurrency.get("CNY"), undefined);
   assert.equal(afterByCurrency.get("KRW"), 3500000);
 });
+
+test("variant items without a dedicated variant photo fall back to parent cover photo", () => {
+  const result = aggregateProcurementGroups({
+    activeOrders: [
+      {
+        id: "ord-fallback",
+        code: "SR-FALLBACK",
+        status: "APPROVED",
+        customerName: "Mei",
+        ig: "@mei",
+      },
+    ],
+    allLines: [
+      {
+        id: "line-silver-var",
+        orderId: "ord-fallback",
+        productId: "prod-silver",
+        name: "Classic Solitaire",
+        spec: "925 Silver",
+        supplier: "Factory A",
+        qty: 1,
+        bought: 0,
+        costCents: 8000,
+        costCurrency: "CNY",
+        ringSize: "13",
+        customSize: "",
+        customColor: "",
+      },
+    ],
+    allProducts: [
+      {
+        id: "prod-silver",
+        name: "Classic Solitaire",
+        spec: "925 Silver",
+        coverPhotoKey: "products/parent-solitaire-cover.jpg",
+        coverPhotoKeys: ["products/parent-solitaire-cover.jpg"],
+        photoKey: null,
+      },
+    ],
+  });
+
+  assert.equal(result.groups.length, 1);
+  assert.equal(
+    result.groups[0].photoKey,
+    "products/parent-solitaire-cover.jpg"
+  );
+});

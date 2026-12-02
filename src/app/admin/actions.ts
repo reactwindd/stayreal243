@@ -329,6 +329,9 @@ export async function createProductWithVariantsAction(input: {
     parsed.coverPhotoKeys,
     parsed.coverPhotoKey
   );
+  if (!primary) {
+    throw new Error("At least one parent product photo is required.");
+  }
   const isRing = parsed.productType === "RING";
 
   if (parsed.variants.length > 0) {
@@ -459,6 +462,9 @@ export async function updateProductGroupMetaAction(input: {
   const normalized = hasPhotoUpdate
     ? normalizeGallery(parsed.coverPhotoKeys, parsed.coverPhotoKey)
     : null;
+  if (hasPhotoUpdate && !normalized?.primary) {
+    throw new Error("At least one parent product photo is required.");
+  }
   const isRing = parsed.productType === "RING";
 
   const groupUpdate = db

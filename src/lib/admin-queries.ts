@@ -52,12 +52,11 @@ export async function getAdminOverviewData() {
   >();
   for (const line of allLines) {
     const prod = line.productId ? productById.get(line.productId) : undefined;
-    const isStandalone = prod
-      ? prod.spec.trim() === ""
-      : line.spec.trim() === "";
-    const resolvedPhoto = isStandalone
-      ? ((prod ? prodCover(prod) : null) ?? coverByName.get(line.name) ?? null)
-      : (prod?.photoKey ?? null);
+    const resolvedPhoto =
+      prod?.photoKey ??
+      (prod ? prodCover(prod) : null) ??
+      coverByName.get(line.name) ??
+      null;
     const existing = linesByOrder.get(line.orderId) ?? [];
     existing.push({ ...line, photoKey: resolvedPhoto });
     linesByOrder.set(line.orderId, existing);

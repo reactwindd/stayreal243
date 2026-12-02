@@ -315,7 +315,12 @@ export function ProductPickerModal({
                   <div className="divide-y divide-zinc-100">
                     {group.variants.map((variant) => {
                       const isSelected = variant.id === selectedId;
-                      const vPhoto = variant.photoKey;
+                      const vPhoto =
+                        variant.photoKey ??
+                        variant.coverPhotoKey ??
+                        variant.coverPhotoKeys?.[0] ??
+                        group.coverPhotoKey ??
+                        null;
                       return (
                         <button
                           key={variant.id}

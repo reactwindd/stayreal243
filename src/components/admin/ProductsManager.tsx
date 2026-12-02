@@ -829,6 +829,11 @@ export function ProductsManager({
   function handleCreateProductSubmit(e: React.FormEvent) {
     e.preventDefault();
     setPhotoError(null);
+    if (newGallery.length === 0) {
+      hapticError();
+      setPhotoError(t.products.parentPhotoRequired);
+      return;
+    }
     startTransition(async () => {
       try {
         const coverPhotoKeys = await resolveGalleryKeys(newGallery);
@@ -978,6 +983,11 @@ export function ProductsManager({
     e.preventDefault();
     if (!editingGroup) return;
     setPhotoError(null);
+    if (editGallery.length === 0) {
+      hapticError();
+      setPhotoError(t.products.parentPhotoRequired);
+      return;
+    }
     startTransition(async () => {
       try {
         const coverPhotoKeys = await resolveGalleryKeys(editGallery);

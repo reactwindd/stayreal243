@@ -426,14 +426,14 @@ export function ManualOrderForm({
                           {product ? (
                             <div className="flex min-w-0 items-center gap-2.5">
                               <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-zinc-200 bg-zinc-50">
-                                {(product.spec.trim() === ""
-                                  ? product.coverPhotoKey
-                                  : product.photoKey) ? (
+                                {(product.photoKey ??
+                                  product.coverPhotoKey ??
+                                  product.coverPhotoKeys?.[0]) ? (
                                   <img
                                     src={`/api/admin/products/photo?key=${encodeURIComponent(
-                                      (product.spec.trim() === ""
-                                        ? product.coverPhotoKey
-                                        : product.photoKey)!
+                                      (product.photoKey ??
+                                        product.coverPhotoKey ??
+                                        product.coverPhotoKeys?.[0])!
                                     )}`}
                                     alt={product.name}
                                     className="h-full w-full object-cover"

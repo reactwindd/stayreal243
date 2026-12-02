@@ -93,12 +93,11 @@ export function aggregateProcurementGroups(params: {
     if (!order) continue;
 
     const prod = line.productId ? productById.get(line.productId) : undefined;
-    const isStandalone = prod
-      ? prod.spec.trim() === ""
-      : line.spec.trim() === "";
-    const resolvedPhoto = isStandalone
-      ? ((prod ? prodCover(prod) : null) ?? coverByName.get(line.name) ?? null)
-      : (prod?.photoKey ?? null);
+    const resolvedPhoto =
+      prod?.photoKey ??
+      (prod ? prodCover(prod) : null) ??
+      coverByName.get(line.name) ??
+      null;
 
     const key = JSON.stringify([
       line.productId ?? line.name,
