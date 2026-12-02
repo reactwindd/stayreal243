@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { signOut } from "@/auth";
 import { getDb } from "@/db";
@@ -18,6 +18,11 @@ import {
 } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-guard";
 import { todayMY, toCents } from "@/lib/format";
+import {
+  buildManualOrderBatchData,
+  type CreateManualOrderInput,
+  createManualOrderInputSchema,
+} from "@/lib/manual-order";
 import { isR2Configured, uploadPrivateReceipt } from "@/lib/r2";
 
 export async function adminSignOutAction() {
@@ -761,129 +766,54 @@ export async function deleteCategoryAction(categoryId: string) {
   revalidatePath("/admin/categories");
 }
 
-export async function createManualOrderAction(input: {
-  customerId?: string;
-  customerName: string;
-  ig: string;
-  phone: string;
-  address: string;
-  shippingRegion: "WEST_MY" | "EAST_MY";
-  batch: string;
-  discountMYR: string;
-  notes: string;
-  productId: string;
-  qty: number;
-  caratLabel?: string;
-  ringSize?: string;
-  customSize?: string;
-  customColor?: string;
-  customFeeMYR?: string;
-}) {
+export async function createManualOrderAction(
+  input: CreateManualOrderInput
+) {
   const admin = await requireAdmin();
-  const parsed = z
-    .object({
-      customerId: z.string().optional(),
-      customerName: z.string().trim().min(1).max(160),
-      ig: z.string().trim().max(160),
-      phone: z.string().trim().max(60),
-      address: z.string().trim().max(1200),
-      shippingRegion: z.enum(["WEST_MY", "EAST_MY"]),
-      batch: z.string().trim().max(80),
-      discountMYR: z.string(),
-      notes: z.string().trim().max(1200),
-      productId: z.string().min(1),
-      qty: z.number().int().min(1).max(9999),
-      caratLabel: z.string().max(60).optional(),
-      ringSize: z.string().max(30).optional(),
-      customSize: z.string().max(100).optional(),
-      customColor: z.string().max(100).optional(),
-      customFeeMYR: z.string().optional(),
-    })
-    .parse(input);
-
+  const parsed = createManualOrderInputSchema.parse(input);
   const db = getDb();
+
+  if (parsed.customerId) {
+    const [existingCustomer] = await db
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.id, parsed.customerId))
+      .limit(1);
+    if (!existingCustomer) {
+      throw new Error("Selected customer not found.");
+    }
+  }
+
+  const uniqueProductIds = Array.from(
+    new Set(parsed.items.map((item) => item.productId))
+  );
   const productRows = await db
     .select()
     .from(products)
-    .where(eq(products.id, parsed.productId));
-  const product = productRows[0];
-  if (!product) throw new Error("Selected product not found.");
+    .where(inArray(products.id, uniqueProductIds));
 
-  const shippingCents = parsed.shippingRegion === "EAST_MY" ? 700 : 0;
+  const productMap = new Map(productRows.map((p) => [p.id, p]));
   const orderId = crypto.randomUUID();
-  const code = `SR-${todayMY().replace(/-/g, "").slice(2)}-${crypto
+  const orderDate = todayMY();
+  const code = `SR-${orderDate.replace(/-/g, "").slice(2)}-${crypto
     .randomUUID()
     .slice(0, 4)
     .toUpperCase()}`;
 
-  const selectedCarat =
-    product.caratOptions && product.caratOptions.length > 0
-      ? product.caratOptions.find(
-          (c) => c.label === (parsed.caratLabel ?? "").trim()
-        ) ?? product.caratOptions[0]
-      : undefined;
+  const batchData = buildManualOrderBatchData({
+    orderId,
+    code,
+    orderDate,
+    reviewedBy: admin.id,
+    reviewedAt: new Date(),
+    parsed,
+    productMap,
+  });
 
-  const carat =
-    selectedCarat?.label ??
-    (product.productType === "RING" ? product.caratSize.trim() : "");
-  const unitCostCents = selectedCarat
-    ? selectedCarat.costCents
-    : product.costCents;
-  const unitPriceCents = selectedCarat
-    ? selectedCarat.priceCents
-    : product.priceCents;
-
-  const baseSpec = product.spec.trim();
-  const lineSpec =
-    carat && baseSpec && carat.toLowerCase() !== baseSpec.toLowerCase()
-      ? `${carat} · ${baseSpec}`
-      : baseSpec || carat;
-
-  const now = new Date();
   await db.batch([
-    db.insert(orders).values({
-      id: orderId,
-      code,
-      orderDate: todayMY(),
-      batch: parsed.batch,
-      status: "PENDING",
-      shippingRegion: parsed.shippingRegion,
-      shippingCents,
-      discountCents: toCents(parsed.discountMYR),
-      customerId: parsed.customerId || null,
-      customerName: parsed.customerName,
-      ig: parsed.ig,
-      phone: parsed.phone,
-      address: parsed.address,
-      notes: parsed.notes,
-      reviewedBy: admin.id,
-      reviewedAt: now,
-    }),
-    db.insert(orderLines).values({
-      orderId,
-      productId: product.id,
-      name: product.name,
-      spec: lineSpec,
-      supplier: product.supplier,
-      salesCategory: product.salesCategory || product.category,
-      qty: parsed.qty,
-      bought: 0,
-      costCents: unitCostCents,
-      costCurrency: product.costCurrency,
-      priceCents: unitPriceCents,
-      ringSize: parsed.ringSize ?? "",
-      customSize: parsed.customSize?.trim() ?? "",
-      customColor: parsed.customColor?.trim() ?? "",
-      customFeeCents: toCents(parsed.customFeeMYR ?? "0"),
-    }),
-    db.insert(auditLogs).values({
-      orderId,
-      action: "CREATE_ORDER",
-      fromStatus: null,
-      toStatus: "PENDING",
-      reviewedBy: admin.id,
-      note: "Manual order created from admin dashboard.",
-    }),
+    db.insert(orders).values(batchData.orderValues),
+    db.insert(orderLines).values(batchData.orderLineValues),
+    db.insert(auditLogs).values(batchData.auditLogValues),
   ]);
 
   revalidatePath("/admin");

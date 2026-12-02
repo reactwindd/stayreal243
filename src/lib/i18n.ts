@@ -257,6 +257,10 @@ export const MESSAGES = {
       receiptDiscount: "Discount",
       receiptTotal: "Total Amount",
       receiptFree: "Free",
+      itemsHeading: "Order Items",
+      itemNumberPrefix: "Item",
+      addItemBtn: "+ Add Product",
+      removeItemBtn: "Remove item",
     },
     customers: {
       title: "Customers",
@@ -640,6 +644,10 @@ export const MESSAGES = {
       receiptDiscount: "订单折扣",
       receiptTotal: "应付总额",
       receiptFree: "免运费",
+      itemsHeading: "订单商品明细",
+      itemNumberPrefix: "商品",
+      addItemBtn: "+ 添加另一件商品",
+      removeItemBtn: "移除此商品",
     },
     customers: {
       title: "顾客列表",
