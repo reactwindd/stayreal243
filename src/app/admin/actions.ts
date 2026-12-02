@@ -17,6 +17,12 @@ import {
   users,
 } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-guard";
+import {
+  normalizeInstagramHandle,
+  normalizePhoneDigits,
+  planCustomerMigrationFromOrders,
+  resolveCustomerForOrder,
+} from "@/lib/customer-matching";
 import { todayMY, toCents } from "@/lib/format";
 import {
   buildManualOrderBatchData,
@@ -773,24 +779,39 @@ export async function createManualOrderAction(
   const parsed = createManualOrderInputSchema.parse(input);
   const db = getDb();
 
-  if (parsed.customerId) {
-    const [existingCustomer] = await db
-      .select({ id: customers.id })
-      .from(customers)
-      .where(eq(customers.id, parsed.customerId))
-      .limit(1);
-    if (!existingCustomer) {
-      throw new Error("Selected customer not found.");
-    }
-  }
-
   const uniqueProductIds = Array.from(
     new Set(parsed.items.map((item) => item.productId))
   );
-  const productRows = await db
-    .select()
-    .from(products)
-    .where(inArray(products.id, uniqueProductIds));
+
+  const [productRows, existingCustomers] = await Promise.all([
+    db.select().from(products).where(inArray(products.id, uniqueProductIds)),
+    db
+      .select({
+        id: customers.id,
+        name: customers.name,
+        ig: customers.ig,
+        phone: customers.phone,
+        address: customers.address,
+      })
+      .from(customers),
+  ]);
+
+  if (
+    parsed.customerId &&
+    !existingCustomers.some((c) => c.id === parsed.customerId)
+  ) {
+    throw new Error("Selected customer not found.");
+  }
+
+  const now = new Date();
+  const customerResolution = resolveCustomerForOrder({
+    selectedCustomerId: parsed.customerId,
+    customerName: parsed.customerName,
+    ig: parsed.ig,
+    phone: parsed.phone,
+    address: parsed.address,
+    existingCustomers,
+  });
 
   const productMap = new Map(productRows.map((p) => [p.id, p]));
   const orderId = crypto.randomUUID();
@@ -805,20 +826,58 @@ export async function createManualOrderAction(
     code,
     orderDate,
     reviewedBy: admin.id,
-    reviewedAt: new Date(),
-    parsed,
+    reviewedAt: now,
+    parsed: {
+      ...parsed,
+      customerId: customerResolution.matchedCustomerId ?? undefined,
+    },
     productMap,
   });
 
-  await db.batch([
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const statements: any[] = [];
+
+  if (customerResolution.newCustomer) {
+    const nc = customerResolution.newCustomer;
+    statements.push(
+      db.insert(customers).values({
+        id: nc.id,
+        name: nc.name,
+        ig: nc.ig,
+        phone: nc.phone,
+        address: nc.address,
+        notes: "",
+        createdAt: now,
+        updatedAt: now,
+      })
+    );
+  } else if (customerResolution.patch) {
+    const p = customerResolution.patch;
+    statements.push(
+      db
+        .update(customers)
+        .set({
+          ...(p.ig ? { ig: p.ig } : {}),
+          ...(p.phone ? { phone: p.phone } : {}),
+          ...(p.address ? { address: p.address } : {}),
+          updatedAt: now,
+        })
+        .where(eq(customers.id, p.customerId))
+    );
+  }
+
+  statements.push(
     db.insert(orders).values(batchData.orderValues),
     db.insert(orderLines).values(batchData.orderLineValues),
-    db.insert(auditLogs).values(batchData.auditLogValues),
-  ]);
+    db.insert(auditLogs).values(batchData.auditLogValues)
+  );
+
+  await db.batch([statements[0], ...statements.slice(1)]);
 
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
   revalidatePath("/admin/procurement");
+  revalidatePath("/admin/customers");
   return { orderId, code };
 }
 
@@ -842,14 +901,40 @@ export async function upsertCustomerAction(input: {
     })
     .parse(input);
 
+  const cleanIg = normalizeInstagramHandle(parsed.ig);
+  const normPhone = normalizePhoneDigits(parsed.phone);
   const db = getDb();
+
+  const existing = await db
+    .select({ id: customers.id, ig: customers.ig, phone: customers.phone })
+    .from(customers);
+
+  if (cleanIg) {
+    const dupIg = existing.find(
+      (c) => c.id !== parsed.id && normalizeInstagramHandle(c.ig) === cleanIg
+    );
+    if (dupIg) {
+      throw new Error(`Customer with Instagram @${cleanIg} already exists.`);
+    }
+  } else if (normPhone) {
+    const dupPhone = existing.find(
+      (c) =>
+        c.id !== parsed.id &&
+        !normalizeInstagramHandle(c.ig) &&
+        normalizePhoneDigits(c.phone) === normPhone
+    );
+    if (dupPhone) {
+      throw new Error("Customer with this phone number already exists.");
+    }
+  }
+
   const now = new Date();
   if (parsed.id) {
     await db
       .update(customers)
       .set({
         name: parsed.name,
-        ig: parsed.ig,
+        ig: cleanIg,
         phone: parsed.phone,
         address: parsed.address,
         notes: parsed.notes,
@@ -859,7 +944,7 @@ export async function upsertCustomerAction(input: {
   } else {
     await db.insert(customers).values({
       name: parsed.name,
-      ig: parsed.ig,
+      ig: cleanIg,
       phone: parsed.phone,
       address: parsed.address,
       notes: parsed.notes,
@@ -870,6 +955,107 @@ export async function upsertCustomerAction(input: {
 
   revalidatePath("/admin/customers");
   revalidatePath("/admin/orders");
+}
+
+export async function migrateCustomersFromOrdersAction() {
+  const admin = await requireAdmin();
+  const db = getDb();
+  const now = new Date();
+
+  const [existingCustomers, allOrders] = await Promise.all([
+    db
+      .select({
+        id: customers.id,
+        name: customers.name,
+        ig: customers.ig,
+        phone: customers.phone,
+        address: customers.address,
+      })
+      .from(customers),
+    db
+      .select({
+        id: orders.id,
+        code: orders.code,
+        orderDate: orders.orderDate,
+        customerId: orders.customerId,
+        customerName: orders.customerName,
+        ig: orders.ig,
+        phone: orders.phone,
+        address: orders.address,
+        deletedAt: orders.deletedAt,
+      })
+      .from(orders),
+  ]);
+
+  const plan = planCustomerMigrationFromOrders({
+    existingCustomers,
+    orders: allOrders,
+  });
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const statements: any[] = [];
+
+  if (plan.createdCustomers.length > 0) {
+    statements.push(
+      db.insert(customers).values(
+        plan.createdCustomers.map((nc) => ({
+          id: nc.id,
+          name: nc.name,
+          ig: nc.ig,
+          phone: nc.phone,
+          address: nc.address,
+          notes: "",
+          createdAt: now,
+          updatedAt: now,
+        }))
+      )
+    );
+  }
+
+  for (const patch of plan.customerPatches) {
+    statements.push(
+      db
+        .update(customers)
+        .set({
+          ...(patch.ig ? { ig: patch.ig } : {}),
+          ...(patch.phone ? { phone: patch.phone } : {}),
+          ...(patch.address ? { address: patch.address } : {}),
+          updatedAt: now,
+        })
+        .where(eq(customers.id, patch.customerId))
+    );
+  }
+
+  for (const link of plan.orderLinks) {
+    statements.push(
+      db
+        .update(orders)
+        .set({ customerId: link.customerId })
+        .where(eq(orders.id, link.orderId))
+    );
+  }
+
+  if (statements.length > 0) {
+    statements.push(
+      db.insert(auditLogs).values({
+        action: "MIGRATE_CUSTOMERS_FROM_ORDERS",
+        reviewedBy: admin.id,
+        note: `Created ${plan.createdCustomers.length} customer(s), updated ${plan.customerPatches.length}, linked ${plan.orderLinks.length} order(s).`,
+      })
+    );
+    await db.batch([statements[0], ...statements.slice(1)]);
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath("/admin/customers");
+
+  return {
+    createdCustomers: plan.createdCustomers.length,
+    updatedCustomers: plan.customerPatches.length,
+    linkedOrders: plan.orderLinks.length,
+    skippedNoIdentifier: plan.skippedNoIdentifier,
+  };
 }
 
 export async function deleteCustomerAction(customerId: string) {

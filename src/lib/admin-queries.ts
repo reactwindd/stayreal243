@@ -12,6 +12,7 @@ import {
 } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-guard";
 import { computeOrderTotalCents } from "@/lib/format";
+import { computeCustomerDirectoryStats } from "@/lib/customer-matching";
 import {
   aggregateProcurementGroups,
   type ProcurementGroup,
@@ -140,6 +141,43 @@ export async function getAdminCustomers() {
   await requireAdmin();
   const db = getDb();
   return db.select().from(customers).orderBy(desc(customers.updatedAt));
+}
+
+export async function getAdminCustomersWorkspaceData() {
+  await requireAdmin();
+  const db = getDb();
+  const [customerRows, orderRows, lineRows] = await Promise.all([
+    db.select().from(customers).orderBy(desc(customers.updatedAt)),
+    db
+      .select({
+        id: orders.id,
+        code: orders.code,
+        orderDate: orders.orderDate,
+        status: orders.status,
+        shippingCents: orders.shippingCents,
+        discountCents: orders.discountCents,
+        customerId: orders.customerId,
+        ig: orders.ig,
+        phone: orders.phone,
+        deletedAt: orders.deletedAt,
+      })
+      .from(orders)
+      .where(isNull(orders.deletedAt)),
+    db
+      .select({
+        orderId: orderLines.orderId,
+        priceCents: orderLines.priceCents,
+        qty: orderLines.qty,
+        customFeeCents: orderLines.customFeeCents,
+      })
+      .from(orderLines),
+  ]);
+
+  return computeCustomerDirectoryStats({
+    customers: customerRows,
+    orders: orderRows,
+    orderLines: lineRows,
+  });
 }
 
 export async function getAdminSettings() {
